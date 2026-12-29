@@ -101,3 +101,53 @@ GROUP BY l.id
 ORDER BY l.external_id;
 SQL
 ```
+
+## P0.3 Century 21 verification
+
+Observed on 2026-12-29 with PHP 8.3.38 and PHPUnit 12.5.52.
+
+```sh
+make sources
+make test-php
+make test-python
+docker compose run --rm -T --no-deps php composer test -- --filter testRedesignKeepsCardExtraction
+```
+
+| Check | Observed result |
+| --- | --- |
+| PHP offline suite | 23 tests, 130 assertions, including existing Vinci and shared contract tests |
+| Python offline suite | 47 passed, 2 deselected |
+| XPath redesign regression | The earlier direct-child selector failed with `Invalid Century 21 card identity or title link`. The revised selector passed with 5 assertions. |
+
+Replaying identical offline input reproduced the same source identity, URL and content hash. Offline fixture tests did not write to MySQL.
+
+### P0.3 Century 21 live verification
+
+The operator confirmed approval for live collection. The registry now reports `century21 php verified`. [Access conditions and verified selectors](docs/sources/century21.md)
+
+```sh
+make scrape SOURCE=century21 MAX_PAGES=2 MAX_LISTINGS=20
+make scrape SOURCE=century21 MAX_PAGES=1 MAX_LISTINGS=3
+make listings
+make runs
+```
+
+| Run | Index pages | HTTP 200 | Validated | Inserted | Updated | Unchanged | Duration |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial | 2 | 20 | 18 | 18 | 0 | 0 | 45.271 s |
+| Replay | 1 | 4 | 3 | 0 | 0 | 3 | 6.667 s |
+
+Both runs reported zero retries and errors. The initial run logged 12,881,061 decoded bytes and the replay logged 2,446,241. MySQL held 18 live listings and 18 distinct source identities, each with one baseline snapshot. Last-seen advanced on the three replayed records. Both successful runs were stored. A read-only PHP check validated all 18 stored JSON records and matched their external IDs, references, URLs, exact monetary values and hashes to the database columns.
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
+SELECT l.external_id, l.reference, l.amount, l.url, COUNT(s.id) AS snapshots,
+       l.last_seen_at > l.first_seen_at AS observed_again
+FROM listings l LEFT JOIN listing_snapshots s ON s.listing_id = l.id
+WHERE l.source_code = 'century21'
+GROUP BY l.id
+ORDER BY l.external_id;
+SELECT status, metrics->>'$.inserted' AS inserted, metrics->>'$.unchanged' AS unchanged
+FROM scrape_runs WHERE source_code = 'century21' ORDER BY started_at;
+SQL
+```

@@ -6,11 +6,12 @@ namespace EstateWatch\Sources\Vinci;
 
 use EstateWatch\Http\Transport;
 use Generator;
+use EstateWatch\Sources\ListingAdapter;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use UnexpectedValueException;
 
-final class Adapter
+final class Adapter implements ListingAdapter
 {
     public function __construct(private readonly Parser $parser, private readonly Transport $transport, private readonly array $source) {}
 

@@ -8,8 +8,8 @@ use EstateWatch\Http\FetchFailure;
 use EstateWatch\Http\Transport;
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Persistence\ListingRepository;
-use EstateWatch\Sources\Vinci\Adapter;
-use EstateWatch\Sources\Vinci\Mapper;
+use EstateWatch\Sources\ListingAdapter;
+use EstateWatch\Sources\ListingMapper;
 use DomainException;
 use JsonException;
 use PDO;
@@ -22,8 +22,8 @@ final class Collection
     public function __construct(
         private readonly PDO $database,
         private readonly Transport $http,
-        private readonly Adapter $adapter,
-        private readonly Mapper $mapper,
+        private readonly ListingAdapter $adapter,
+        private readonly ListingMapper $mapper,
         private readonly ListingContract $contract,
         private readonly LoggerInterface $log,
     ) {}

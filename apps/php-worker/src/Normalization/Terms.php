@@ -41,6 +41,15 @@ final class Terms
         return $trimmed === '' ? null : $trimmed;
     }
 
+    public static function redactContacts(?string $value): ?string
+    {
+        return $value === null ? null : preg_replace(
+            '/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?<!\d)(?:\+216[ .-]*)?[24579]\d(?:[ .-]*\d{2}){3}(?!\d)/iu',
+            '[contact removed]',
+            $value
+        );
+    }
+
     public static function key(string $value): string
     {
         return mb_strtolower(\Normalizer::normalize(self::text($value) ?? ''));

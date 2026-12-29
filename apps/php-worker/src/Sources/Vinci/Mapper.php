@@ -6,10 +6,11 @@ namespace EstateWatch\Sources\Vinci;
 
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Normalization\Terms;
+use EstateWatch\Sources\ListingMapper;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 
-final class Mapper
+final class Mapper implements ListingMapper
 {
     public function __construct(private readonly ListingContract $contract, private readonly Terms $terms) {}
 
@@ -24,11 +25,7 @@ final class Mapper
         ];
         $record['title'] = Terms::text($data['title']);
         $description = Terms::text($data['description'] ?? null);
-        $record['description'] = $description === null ? null : preg_replace(
-            '/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?<!\d)(?:\+216[ .-]*)?[24579]\d(?:[ .-]*\d{2}){3}(?!\d)/iu',
-            '[contact removed]',
-            $description
-        );
+        $record['description'] = Terms::redactContacts($description);
         $raw = array_intersect_key($data, array_flip([
             'property_type', 'usage', 'property_category', 'floor_number', 'surface', 'superficie_terrain',
             'rooms', 'bathrooms', 'washrooms', 'salon', 'suite', 'parking_spots', 'is_furnished',
