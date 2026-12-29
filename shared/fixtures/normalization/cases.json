@@ -1,0 +1,24 @@
+{
+  "money": [
+    ["1 234,567 DT", "1234.567"],
+    ["1 234.567 TND", "1234.567"],
+    ["1,234.567 DT", "1234.567"],
+    ["1.234,567 dinars", "1234.567"],
+    ["١ ٢٣٤٫٥٦٧ دينار", "1234.567"],
+    ["1500,5 DT", "1500.500"],
+    ["1,234 DT", null],
+    ["sur demande", null],
+    ["10000000000000 DT", null],
+    ["25 EUR", null],
+    [null, null]
+  ],
+  "area": [["90 m²", 90], ["89,125 m2", 89.125], ["89.125 m^2", 89.125], ["89,125 م²", 89.125], ["0 m²", null], ["sur demande", null], [null, null]],
+  "typology": [["S+3", "S+3"], ["s 03", "S+3"], ["Appartement S3 à louer", "S+3"], ["3 chambres", null], [null, null]],
+  "dictionary": [
+    ["property_type", "شقة", "apartment"],
+    ["transaction_type", "À LOUER", "rent"],
+    ["amenities", "chauffage central", "central_heating"],
+    ["locations", "رياض الأندلس", "Riadh Al Andalous"],
+    ["property_type", "non renseigné", null]
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "patch": {
+    "source": {"code": "immoland", "external_id": null, "reference": "T-001", "url": "https://www.immoland.tn/bien/details/fixture?b=2&a=1#photos"},
+    "title": "Résidence / شقة",
+    "pricing": {"amount": "1234.567", "price_on_request": false},
+    "property_type": "apartment",
+    "location": {"latitude": -0.0000001, "longitude": -10.1234565},
+    "dimensions": {"living_area_m2": 89.1234565},
+    "composition": {"typology": "S+2", "bedrooms": 2},
+    "amenities": ["terrace", "balcony"],
+    "media": {"image_urls": ["https://example.test/b", "https://example.test/a"]}
+  },
+  "invalid_patch": {"pricing": {"amount": "1234.57"}},
+  "hash": "b160feb8a7c27e7acd6f7ab63699348f9a2f47d7acec4cbe473e77a3ddecbe25",
+  "identity": "url:5299a7e05cbd26df30f995d75d19b1f72113933b347b12f06d6c59e09eda7c8b"
+}

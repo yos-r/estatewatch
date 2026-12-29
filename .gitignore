@@ -4,8 +4,11 @@
 .phpunit.result.cache
 .DS_Store
 .DEMO
-INTERVIEW.md
-LEARNING.md
-LIMITATIONS.md
-PROGRESS.md
 spec-p0.md
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.egg-info/
+apps/python-worker/build/
+*.md
+

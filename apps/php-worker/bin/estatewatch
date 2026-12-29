@@ -30,6 +30,13 @@ try {
                 printf("%-12s %-7s %-12s %s\n", $source['code'], $source['worker_language'], $source['implementation_status'], $source['display_name']);
             }
             break;
+        case 'worker-for':
+            $source = $sources[$argv[2] ?? ''] ?? null;
+            if ($source === null || !$source['enabled'] || !in_array($source['implementation_status'], ['implemented', 'verified'], true)) {
+                throw new InvalidArgumentException('Select an implemented, enabled source. See make sources.');
+            }
+            echo $source['worker_language'], "\n";
+            break;
         case 'migrate':
             $db = Database::connect();
             foreach (glob($root . '/database/migrations/*.sql') as $migration) {
@@ -64,7 +71,7 @@ try {
                 throw new InvalidArgumentException('Select an implemented, enabled source. See make sources.');
             }
             if ($source['worker_language'] !== 'php' || $source['code'] !== 'vinci') {
-                throw new InvalidArgumentException('The registered worker or adapter is unavailable in P0.1.');
+                throw new InvalidArgumentException('Use make scrape SOURCE=... to select the registered worker.');
             }
             $limit = static function (string $name, int $default): int {
                 $value = getenv($name);
