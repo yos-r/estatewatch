@@ -1,0 +1,730 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source",
+    "title",
+    "description",
+    "transaction_type",
+    "property_type",
+    "property_subtype",
+    "usage_type",
+    "pricing",
+    "location",
+    "dimensions",
+    "composition",
+    "characteristics",
+    "amenities",
+    "media",
+    "advertiser",
+    "lifecycle",
+    "metadata"
+  ],
+  "properties": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "external_id",
+        "reference",
+        "url"
+      ],
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "maxLength": 32,
+          "default": null
+        },
+        "external_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "default": null
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "default": null
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$",
+          "format": "uri",
+          "maxLength": 2048,
+          "default": null
+        }
+      }
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 500,
+      "default": null
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "default": null
+    },
+    "transaction_type": {
+      "enum": [
+        "sale",
+        "rent",
+        "short_term_rent",
+        "unknown",
+        null
+      ],
+      "default": null
+    },
+    "property_type": {
+      "enum": [
+        "apartment",
+        "house",
+        "villa",
+        "duplex",
+        "triplex",
+        "penthouse",
+        "land",
+        "office",
+        "commercial_space",
+        "warehouse",
+        "industrial_property",
+        "building",
+        "farm",
+        "other",
+        "unknown",
+        null
+      ],
+      "default": null
+    },
+    "property_subtype": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "default": null
+    },
+    "usage_type": {
+      "enum": [
+        "residential",
+        "commercial",
+        "industrial",
+        "agricultural",
+        "mixed",
+        "unknown",
+        null
+      ],
+      "default": null
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "currency",
+        "price_on_request",
+        "previous_amount",
+        "rental_period",
+        "negotiable"
+      ],
+      "properties": {
+        "amount": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^(?:0|[1-9][0-9]{0,12})\\.[0-9]{3}$",
+          "default": null
+        },
+        "currency": {
+          "const": "TND",
+          "default": "TND"
+        },
+        "price_on_request": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "previous_amount": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^(?:0|[1-9][0-9]{0,12})\\.[0-9]{3}$",
+          "default": null
+        },
+        "rental_period": {
+          "enum": [
+            "daily",
+            "weekly",
+            "monthly",
+            "yearly",
+            null
+          ],
+          "default": null
+        },
+        "negotiable": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "price_on_request": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "amount": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "country_code",
+        "governorate",
+        "delegation",
+        "locality",
+        "address",
+        "postal_code",
+        "latitude",
+        "longitude",
+        "raw_location"
+      ],
+      "properties": {
+        "country_code": {
+          "const": "TN",
+          "default": "TN"
+        },
+        "governorate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "delegation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "locality": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "postal_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^[0-9]{4}$",
+          "default": null
+        },
+        "latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -90,
+          "maximum": 90,
+          "default": null
+        },
+        "longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -180,
+          "maximum": 180,
+          "default": null
+        },
+        "raw_location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_area_m2",
+        "living_area_m2",
+        "land_area_m2",
+        "built_area_m2"
+      ],
+      "properties": {
+        "total_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "default": null
+        },
+        "living_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "default": null
+        },
+        "land_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "default": null
+        },
+        "built_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "default": null
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "typology",
+        "rooms",
+        "bedrooms",
+        "bathrooms",
+        "living_rooms",
+        "suites",
+        "floor",
+        "total_floors",
+        "parking_spaces"
+      ],
+      "properties": {
+        "typology": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^S\\+[0-9]+$",
+          "default": null
+        },
+        "rooms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "bedrooms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "bathrooms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "living_rooms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "suites": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "floor": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": -100,
+          "maximum": 1000,
+          "default": null
+        },
+        "total_floors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        },
+        "parking_spaces": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100000,
+          "default": null
+        }
+      }
+    },
+    "characteristics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition",
+        "furnished",
+        "construction_year",
+        "orientation"
+      ],
+      "properties": {
+        "condition": {
+          "enum": [
+            "new",
+            "good",
+            "renovated",
+            "needs_renovation",
+            "under_construction",
+            "unknown",
+            null
+          ],
+          "default": null
+        },
+        "furnished": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "construction_year": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1000,
+          "maximum": 2200,
+          "default": null
+        },
+        "orientation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        }
+      }
+    },
+    "amenities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "uniqueItems": true,
+      "default": []
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cover_image_url",
+        "image_urls",
+        "video_url",
+        "virtual_tour_url"
+      ],
+      "properties": {
+        "cover_image_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$",
+          "format": "uri",
+          "maxLength": 2048,
+          "default": null
+        },
+        "image_urls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^https?://[^\\s]+$",
+            "format": "uri",
+            "maxLength": 2048,
+            "default": null
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "video_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$",
+          "format": "uri",
+          "maxLength": 2048,
+          "default": null
+        },
+        "virtual_tour_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$",
+          "format": "uri",
+          "maxLength": 2048,
+          "default": null
+        }
+      }
+    },
+    "advertiser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "name",
+        "branch"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "agency",
+            "developer",
+            "individual",
+            "unknown",
+            null
+          ],
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "published_at",
+        "source_updated_at",
+        "first_seen_at",
+        "last_seen_at",
+        "status"
+      ],
+      "properties": {
+        "published_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "format": "date-time",
+          "pattern": "Z$",
+          "default": null
+        },
+        "source_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "format": "date-time",
+          "pattern": "Z$",
+          "default": null
+        },
+        "first_seen_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "format": "date-time",
+          "pattern": "Z$",
+          "default": null
+        },
+        "last_seen_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "format": "date-time",
+          "pattern": "Z$",
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "active",
+            "possibly_inactive",
+            "inactive",
+            "unknown"
+          ],
+          "default": "unknown"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "extraction_strategy",
+        "worker_language",
+        "scraper_version",
+        "content_hash",
+        "validation_warnings",
+        "raw_attributes"
+      ],
+      "properties": {
+        "extraction_strategy": {
+          "enum": [
+            "static_html",
+            "json_api",
+            "browser",
+            "hybrid",
+            null
+          ],
+          "default": null
+        },
+        "worker_language": {
+          "enum": [
+            "php",
+            "python",
+            null
+          ],
+          "default": null
+        },
+        "scraper_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "default": null
+        },
+        "content_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "pattern": "^[a-f0-9]{64}$",
+          "default": null
+        },
+        "validation_warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "raw_attributes": {
+          "type": "object",
+          "default": {}
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EstateWatch canonical listing"
+}

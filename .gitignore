@@ -1,0 +1,11 @@
+.env
+/vendor/
+**/vendor/
+.phpunit.result.cache
+.DS_Store
+.DEMO
+INTERVIEW.md
+LEARNING.md
+LIMITATIONS.md
+PROGRESS.md
+spec-p0.md

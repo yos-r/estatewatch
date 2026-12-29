@@ -1,0 +1,1 @@
+These are minimized, sanitized structural regressions based on the observed Vinci loader shapes. IDs, copy, prices and image paths were replaced with test values. They preserve the script selector and reference assignments while excluding unrelated listings, map pins and contact data. They are never used by live collection.

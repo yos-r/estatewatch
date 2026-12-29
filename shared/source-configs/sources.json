@@ -1,0 +1,158 @@
+[
+  {
+    "code": "vinci",
+    "display_name": "Vinci Real Estate",
+    "base_url": "https://vincigroup.io",
+    "entry_point": "https://vincigroup.io/proprietes",
+    "scope": "Bounded sale and rental listings shown by the public index",
+    "worker_language": "php",
+    "extraction_strategy": "static_html",
+    "enabled": true,
+    "implementation_status": "verified",
+    "parser_version": "1.0.0",
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  },
+  {
+    "code": "immoland",
+    "display_name": "Immoland",
+    "base_url": "https://www.immoland.tn",
+    "entry_point": "https://www.immoland.tn/recherche?vocation=&location_id=&reference=&chambres=&max_price=&min_price=&min_surface=&max_surface=&sdb=",
+    "scope": "Supplied search with all original filters",
+    "worker_language": "python",
+    "extraction_strategy": null,
+    "enabled": false,
+    "implementation_status": "registered",
+    "parser_version": null,
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  },
+  {
+    "code": "century21",
+    "display_name": "Century 21 Tunisia",
+    "base_url": "https://century21.tn",
+    "entry_point": "https://century21.tn/search-results/",
+    "scope": "Supplied public search",
+    "worker_language": "php",
+    "extraction_strategy": null,
+    "enabled": false,
+    "implementation_status": "registered",
+    "parser_version": null,
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  },
+  {
+    "code": "remax",
+    "display_name": "RE/MAX Tunisia",
+    "base_url": "https://www.remax.com.tn",
+    "entry_point": "https://www.remax.com.tn/listings?Country=Tunisie&CountryId=1048&ListingClass=-1&TransactionTypeUID=261",
+    "scope": "Supplied query with transaction parameter pending verification",
+    "worker_language": "python",
+    "extraction_strategy": null,
+    "enabled": false,
+    "implementation_status": "registered",
+    "parser_version": null,
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  },
+  {
+    "code": "tecnocasa",
+    "display_name": "Tecnocasa Tunisia",
+    "base_url": "https://www.tecnocasa.tn",
+    "entry_point": "https://www.tecnocasa.tn/vendre/immeubles/nord-est-ne/grand-tunis.html",
+    "scope": "Sales in Grand Tunis only, as returned by the supplied entry point",
+    "worker_language": "php",
+    "extraction_strategy": null,
+    "enabled": false,
+    "implementation_status": "registered",
+    "parser_version": null,
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  },
+  {
+    "code": "mubawab",
+    "display_name": "Mubawab Tunisia",
+    "base_url": "https://www.mubawab.tn",
+    "entry_point": "https://www.mubawab.tn/sc/appartements-a-vendre",
+    "scope": "Apartment sales from the supplied candidate entry point",
+    "worker_language": "python",
+    "extraction_strategy": null,
+    "enabled": false,
+    "implementation_status": "registered",
+    "parser_version": null,
+    "connect_timeout": 5,
+    "read_timeout": 15,
+    "request_delay_ms": 1000,
+    "max_pages": 2,
+    "max_listings": 20,
+    "retry": {
+      "max_attempts": 2,
+      "max_wait_seconds": 30
+    },
+    "proxy_profile": null,
+    "schedule": {
+      "enabled": false,
+      "cron": null
+    }
+  }
+]

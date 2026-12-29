@@ -1,0 +1,98 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use EstateWatch\Collection;
+use EstateWatch\Http\Transport;
+use EstateWatch\Normalization\ListingContract;
+use EstateWatch\Normalization\Terms;
+use EstateWatch\Persistence\Database;
+use EstateWatch\Sources\Vinci\Adapter;
+use EstateWatch\Sources\Vinci\Mapper;
+use EstateWatch\Sources\Vinci\Parser;
+use GuzzleHttp\Client;
+use Monolog\Formatter\JsonFormatter;
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+$root = dirname(__DIR__, 3);
+$handler = new StreamHandler('php://stderr');
+$handler->setFormatter(new JsonFormatter());
+$logger = new Logger('estatewatch', [$handler]);
+$command = $argv[1] ?? 'sources';
+try {
+    $sources = array_column(json_decode(file_get_contents($root . '/shared/source-configs/sources.json'), true, flags: JSON_THROW_ON_ERROR), null, 'code');
+    switch ($command) {
+        case 'sources':
+            foreach ($sources as $source) {
+                printf("%-12s %-7s %-12s %s\n", $source['code'], $source['worker_language'], $source['implementation_status'], $source['display_name']);
+            }
+            break;
+        case 'migrate':
+            $db = Database::connect();
+            foreach (glob($root . '/database/migrations/*.sql') as $migration) {
+                foreach (explode(';', file_get_contents($migration)) as $sql) {
+                    if (trim($sql) !== '') {
+                        $db->exec($sql);
+                    }
+                }
+            }
+            $seed = $db->prepare('INSERT INTO sources (code, display_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE display_name = ?');
+            foreach ($sources as $source) {
+                $seed->execute([$source['code'], $source['display_name'], $source['display_name']]);
+            }
+            echo "Migrations applied and sources registered.\n";
+            break;
+        case 'listings':
+        case 'runs':
+            $db = Database::connect();
+            $sql = $command === 'listings'
+                ? 'SELECT source_code, external_id, reference, title, amount, first_seen_at, last_seen_at, url FROM listings ORDER BY last_seen_at DESC, id DESC LIMIT 50'
+                : 'SELECT source_code, id, started_at, finished_at, status, metrics FROM scrape_runs ORDER BY started_at DESC LIMIT 20';
+            foreach ($db->query($sql) as $row) {
+                if (isset($row['metrics'])) {
+                    $row['metrics'] = json_decode($row['metrics'], true, flags: JSON_THROW_ON_ERROR);
+                }
+                echo ListingContract::json($row), "\n";
+            }
+            break;
+        case 'scrape':
+            $source = $sources[$argv[2] ?? ''] ?? null;
+            if ($source === null || !$source['enabled'] || !in_array($source['implementation_status'], ['implemented', 'verified'], true)) {
+                throw new InvalidArgumentException('Select an implemented, enabled source. See make sources.');
+            }
+            if ($source['worker_language'] !== 'php' || $source['code'] !== 'vinci') {
+                throw new InvalidArgumentException('The registered worker or adapter is unavailable in P0.1.');
+            }
+            $limit = static function (string $name, int $default): int {
+                $value = getenv($name);
+                if ($value === false || $value === '') {
+                    return $default;
+                }
+                $integer = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $default]]);
+                if ($integer === false) {
+                    throw new InvalidArgumentException("$name must be between 1 and $default");
+                }
+                return $integer;
+            };
+            $pages = $limit('MAX_PAGES', $source['max_pages']);
+            $listings = $limit('MAX_LISTINGS', $source['max_listings']);
+            $contract = new ListingContract($root . '/shared/schemas/listing.schema.json');
+            $mapper = new Mapper($contract, new Terms($root . '/shared/dictionaries/normalization.json'));
+            $http = new Transport(new Client(['headers' => [
+                'User-Agent' => getenv('HTTP_USER_AGENT') ?: 'EstateWatchEngine/0.1 (bounded portfolio monitor)',
+                'Accept' => 'text/html',
+            ], 'cookies' => true]), $source);
+            $adapter = new Adapter(new Parser(), $http, $source);
+            $collection = new Collection(Database::connect(), $http, $adapter, $mapper, $contract, $logger);
+            exit($collection->run($source, $pages, $listings));
+        default:
+            throw new InvalidArgumentException('Use sources, migrate, listings, runs, or scrape SOURCE.');
+    }
+} catch (Throwable $failure) {
+    $logger->error('command_failed', ['type' => $failure::class,
+        'reason' => $failure instanceof PDOException ? 'database_failure' : $failure->getMessage()]);
+    exit(1);
+}

@@ -1,0 +1,36 @@
+name: estatewatch
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: estatewatch
+      MYSQL_USER: estatewatch
+      MYSQL_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root-local}
+    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD $$MYSQL_DATABASE -Nse 'SELECT 1'"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+  php:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/php.Dockerfile
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
+      HTTP_USER_AGENT: ${HTTP_USER_AGENT:-EstateWatchEngine/0.1 (bounded portfolio monitor)}
+    volumes:
+      - ./apps/php-worker/bin:/app/apps/php-worker/bin:ro
+      - ./apps/php-worker/src:/app/apps/php-worker/src:ro
+      - ./apps/php-worker/tests:/app/apps/php-worker/tests:ro
+      - ./shared:/app/shared:ro
+      - ./database:/app/database:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+volumes:
+  mysql-data:

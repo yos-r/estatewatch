@@ -1,0 +1,32 @@
+{
+  "property_type": {
+    "apartment": ["appartement", "شقة"], "house": ["maison", "maisonnette", "منزل"], "villa": ["villa", "فيلا"],
+    "duplex": ["duplex", "دوبلكس"], "triplex": ["triplex"], "penthouse": ["penthouse"], "land": ["terrain", "أرض"],
+    "office": ["bureau", "مكتب"], "commercial_space": ["local commercial", "commerce", "محل تجاري"],
+    "warehouse": ["entrepôt", "مستودع"], "industrial_property": ["local industriel", "عقار صناعي"],
+    "building": ["immeuble", "عمارة"], "farm": ["ferme", "مزرعة"]
+  },
+  "transaction_type": {
+    "sale": ["vente", "à vendre", "بيع", "للبيع"], "rent": ["location", "à louer", "كراء", "للإيجار"],
+    "short_term_rent": ["location saisonnière", "كراء قصير المدى"]
+  },
+  "amenities": {
+    "balcony": ["balcon", "شرفة"], "terrace": ["terrasse", "سطح"], "garden": ["jardin", "حديقة"],
+    "swimming_pool": ["piscine", "مسبح"], "garage": ["garage", "مرآب"], "parking": ["parking", "موقف سيارات"],
+    "elevator": ["ascenseur", "مصعد"], "concierge": ["concierge", "gardien"], "security": ["sécurité", "حراسة"],
+    "air_conditioning": ["climatisation", "climatiseur", "تكييف"], "central_heating": ["chauffage central", "تدفئة مركزية"],
+    "equipped_kitchen": ["cuisine équipée", "مطبخ مجهز"], "double_glazing": ["double vitrage", "زجاج مزدوج"],
+    "reinforced_door": ["porte blindée", "باب مصفح"], "storage_room": ["cellier", "débarras"], "dressing_room": ["dressing", "غرفة ملابس"],
+    "sea_view": ["vue sur mer", "إطلالة على البحر"], "mountain_view": ["vue sur montagne", "إطلالة على الجبل"],
+    "unobstructed_view": ["vue dégagée"], "satellite_dish": ["parabole", "طبق استقبال"], "refrigerator": ["réfrigérateur", "ثلاجة"],
+    "oven": ["four", "فرن"], "microwave": ["micro-ondes", "ميكروويف"], "washing_machine": ["lave-linge", "غسالة ملابس"],
+    "dishwasher": ["lave-vaisselle", "غسالة صحون"]
+  },
+  "locations": {
+    "Les Jardins de Carthage": ["les jardins de carthage", "حدائق قرطاج"],
+    "Riadh Al Andalous": ["riadh al andalous", "riadh andalous", "رياض الأندلس"],
+    "El Aouina": ["el aouina", "l'aouina", "العوينة"],
+    "Tunis": ["tunis", "تونس"], "Ariana": ["ariana", "أريانة"], "La Marsa": ["la marsa", "المرسى"]
+  },
+  "price_on_request": ["prix sur demande", "sur demande", "nous consulter", "السعر عند الطلب"]
+}
