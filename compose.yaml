@@ -26,7 +26,36 @@ x-worker-proxy: &worker-proxy
   ESTATEWATCH_CA_BUNDLE: ${ESTATEWATCH_CA_BUNDLE:-}
   ESTATEWATCH_DEBUG: ${ESTATEWATCH_DEBUG:-}
 
+x-worker-queue: &worker-queue
+  RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+  RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+  RABBITMQ_USER: ${RABBITMQ_USER:-estatewatch}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-estatewatch-queue-local}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-estatewatch}
+  RABBITMQ_HEARTBEAT: ${RABBITMQ_HEARTBEAT:-900}
+  ESTATEWATCH_QUEUE_LIVE: ${ESTATEWATCH_QUEUE_LIVE:-0}
+  ESTATEWATCH_FIXTURES: ${ESTATEWATCH_FIXTURES:-0}
+
 services:
+  rabbitmq:
+    image: rabbitmq:4.2.5-management
+    hostname: rabbitmq
+    profiles: [queue]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-estatewatch}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-estatewatch-queue-local}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-estatewatch}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit heartbeat ${RABBITMQ_HEARTBEAT:-900}"
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 5s
+      timeout: 8s
+      retries: 12
+
   mysql:
     image: mysql:8.4
     environment:
@@ -47,7 +76,7 @@ services:
       context: .
       dockerfile: apps/python-worker/Dockerfile
     environment:
-      <<: *worker-proxy
+      <<: [*worker-proxy, *worker-queue]
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
@@ -66,7 +95,7 @@ services:
       context: .
       dockerfile: infrastructure/docker/php.Dockerfile
     environment:
-      <<: *worker-proxy
+      <<: [*worker-proxy, *worker-queue]
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-EstateWatchEngine/0.1 (bounded portfolio monitor)}
@@ -182,3 +211,4 @@ services:
       retries: 10
 volumes:
   mysql-data:
+  rabbitmq-data:

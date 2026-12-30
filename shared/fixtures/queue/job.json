@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "job_id": "116ff873-46b0-4284-8526-e03f6849f492",
+  "correlation_id": "cbeac486-316a-4ad1-a49b-e0d40ab8ea70",
+  "source_code": "immoland",
+  "worker_language": "python",
+  "job_type": "scrape_source",
+  "trigger": "manual",
+  "requested_at": "2026-12-30T10:00:00Z",
+  "attempt": 1,
+  "limits": {"max_pages": 2, "max_listings": 20}
+}

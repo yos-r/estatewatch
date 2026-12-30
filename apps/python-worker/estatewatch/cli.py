@@ -31,10 +31,10 @@ _PYTHON_SOURCES = {"immoland", "remax"}
 _PARSE_ERRORS = (ImmolandParseError, RemaxParseError, JsonResponseError)
 
 # collect function that takes a source, repository, http client, logger, pages, and limit as arguments and returns an integer status code
-def collect(
+def collect_result(
     source: Source, repository: Repository, http: HttpClient | HttpxClient, logger: logging.Logger,
-    pages: int, limit: int,
-) -> int:
+    pages: int, limit: int, job_context: dict | None = None,
+) -> dict:
     contract, terms = ListingContract(), Terms()
     if source.code == "remax":
         adapter = Remax(http)
@@ -44,10 +44,11 @@ def collect(
         adapter = Immoland(source, http.html)
         mapper = ImmolandMapper(contract, terms, source)
         detail = adapter.detail
-    run_id = uuid4().hex
+    run_id = (job_context or {}).get("run_id") or uuid4().hex
     context = {
         "run_id": run_id, "correlation_id": run_id, "source": source.code,
         "worker_language": source.worker_language, "strategy": source.extraction_strategy,
+        **(job_context or {}),
     }
 
     def log(level: int, event: str, **fields: object) -> None:
@@ -142,7 +143,13 @@ def collect(
     }
     repository.record_run(metrics, started)
     log(logging.INFO, "collection_finished", **metrics)
-    return 0 if status == "success" else 1
+    return metrics
+
+
+def collect(source: Source, repository: Repository, http: HttpClient | HttpxClient,
+            logger: logging.Logger, pages: int, limit: int) -> int:
+    result = collect_result(source, repository, http, logger, pages, limit)
+    return 0 if result["status"] == "success" else 1
 
 def classify_failure(failure):
     if isinstance(failure, FetchError):
@@ -163,15 +170,67 @@ def safe_reason(failure):
     return str(failure).partition(":")[0]
 
 
+def execute(
+    source: Source, logger: logging.Logger, pages: int, limit: int, job_context: dict | None = None,
+) -> dict:
+    if source.code not in _PYTHON_SOURCES or source.worker_language != "python":
+        raise ValueError("source_has_no_enabled_python_adapter")
+    if os.getenv("ESTATEWATCH_FIXTURES") == "1":
+        if source.code != "immoland":
+            raise ValueError("no_local_fixture_for_source")
+        origin = "http://queue-fixtures-immoland:8000"
+        entry = urlsplit(source.entry_point)
+        source = source.model_copy(update={"base_url": origin, "entry_point": f"{origin}{entry.path}?{entry.query}"})
+    try:
+        delay = int(os.getenv("HTTP_REQUEST_DELAY_MS") or source.request_delay_ms) # also get the delay between requests from the environment variable or the source configuration
+    except ValueError:
+        raise ValueError("HTTP_REQUEST_DELAY_MS must be an integer") from None
+    if not source.request_delay_ms <= delay <= 60_000:
+        raise ValueError("HTTP_REQUEST_DELAY_MS must be at least the source minimum and at most 60000")
+    agent_version = "0.4" if source.code == "remax" else "0.2" # versioning for the user agent string based on the source code
+    user_agent = os.getenv("HTTP_USER_AGENT") or f"EstateWatchEngine/{agent_version} (bounded portfolio monitor)"
+    host = urlsplit(source.base_url).hostname # grab the hostname from the source base URL to use for locking the collection process
+    if host is None:
+        raise ValueError("missing_source_host")
+    proxy, proxy_id = proxy_environment()
+    ca_bundle = os.getenv("ESTATEWATCH_CA_BUNDLE") or None
+    with connect() as database: # we connect to the database and create a repository for storing the scraped data
+        repository = Repository(database)
+        with repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
+            if source.code == "remax":
+                timeout = httpx.Timeout(
+                    connect=source.connect_timeout, read=source.read_timeout,
+                    write=source.read_timeout, pool=source.connect_timeout,
+                ) # set up the timeout config
+                with httpx.Client(
+                    base_url=source.base_url, timeout=timeout, follow_redirects=False, trust_env=False, proxy=proxy,
+                    verify=ssl.create_default_context(cafile=ca_bundle) if ca_bundle else True,
+                    headers={"User-Agent": user_agent, "Accept": "application/json"},
+                    limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
+                ) as client: #construct the httpx client with appropriate headers/ limits/ user agent
+                    http = HttpxClient(client, delay=delay / 1000, retry=source.retry, proxy_id=proxy_id)
+                    return collect_result(source, repository, http, logger, pages, limit, job_context)
+            with requests.Session() as session:
+                http = HttpClient(
+                    session, user_agent, timeout=(source.connect_timeout, source.read_timeout),
+                    delay=delay / 1000, retry=source.retry, proxy=proxy, proxy_id=proxy_id, ca_bundle=ca_bundle,
+                ) # construct the http client with appropriate headers/ limits/ user agent and timeout and delay settings and retry policy and then call the collect function to start the scraping process
+                return collect_result(source, repository, http, logger, pages, limit, job_context)
+
+
 # MAIN that creates the client based on the base url, sets timeouts, headers, and limits, and then calls the collect function to start the scraping process
 # limit the connection pool to 1 connection to avoid concurrent requests to the same source, and set the user agent string based on the source code
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="estatewatch") # we get the parser from the main entry point in here
     subparsers = parser.add_subparsers(dest="command", required=True) # we add subparsers for different commands
     subparsers.add_parser("scrape").add_argument("source") 
+    subparsers.add_parser("consume")
     args = parser.parse_args(argv)
     logger = setup_logging() # we set up logging for the application
     try:
+        if args.command == "consume":
+            from estatewatch.queue import consume
+            return consume(logger, lambda source, pages, limit, context: execute(source, logger, pages, limit, context))
         source = load_source(args.source) # figure out the source from the command line argument
         if (
             source.code not in _PYTHON_SOURCES or not source.enabled or source.worker_language != "python"
@@ -180,41 +239,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("source_has_no_enabled_python_adapter")
         pages = bounded_setting("MAX_PAGES", source.max_pages) # we get the maximum number of pages to scrape from the source configuration
         limit = bounded_setting("MAX_LISTINGS", source.max_listings)
-        try:
-            delay = int(os.getenv("HTTP_REQUEST_DELAY_MS") or source.request_delay_ms) # also get the delay between requests from the environment variable or the source configuration
-        except ValueError:
-            raise ValueError("HTTP_REQUEST_DELAY_MS must be an integer") from None
-        if not source.request_delay_ms <= delay <= 60_000:
-            raise ValueError("HTTP_REQUEST_DELAY_MS must be at least the source minimum and at most 60000")
-        agent_version = "0.4" if source.code == "remax" else "0.2" # versioning for the user agent string based on the source code
-        user_agent = os.getenv("HTTP_USER_AGENT") or f"EstateWatchEngine/{agent_version} (bounded portfolio monitor)"
-        host = urlsplit(source.base_url).hostname # grab the hostname from the source base URL to use for locking the collection process
-        if host is None:
-            raise ValueError("missing_source_host")
-        proxy, proxy_id = proxy_environment()
-        ca_bundle = os.getenv("ESTATEWATCH_CA_BUNDLE") or None
-        with connect() as database: # we connect to the database and create a repository for storing the scraped data
-            repository = Repository(database)
-            with repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
-                if source.code == "remax":
-                    timeout = httpx.Timeout(
-                        connect=source.connect_timeout, read=source.read_timeout,
-                        write=source.read_timeout, pool=source.connect_timeout,
-                    ) # set up the timeout config 
-                    with httpx.Client(
-                        base_url=source.base_url, timeout=timeout, follow_redirects=False, trust_env=False, proxy=proxy,
-                        verify=ssl.create_default_context(cafile=ca_bundle) if ca_bundle else True,
-                        headers={"User-Agent": user_agent, "Accept": "application/json"},
-                        limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
-                    ) as client: #construct the httpx client with appropriate headers/ limits/ user agent
-                        http = HttpxClient(client, delay=delay / 1000, retry=source.retry, proxy_id=proxy_id)
-                        return collect(source, repository, http, logger, pages, limit)
-                with requests.Session() as session:
-                    http = HttpClient(
-                        session, user_agent, timeout=(source.connect_timeout, source.read_timeout),
-                        delay=delay / 1000, retry=source.retry, proxy=proxy, proxy_id=proxy_id, ca_bundle=ca_bundle,
-                    ) # construct the http client with appropriate headers/ limits/ user agent and timeout and delay settings and retry policy and then call the collect function to start the scraping process
-                    return collect(source, repository, http, logger, pages, limit)
+        result = execute(source, logger, pages, limit)
+        return 0 if result["status"] == "success" else 1
     except (ValueError, OSError, PersistenceError) as failure:
         reasons = str(failure) if type(failure) is ValueError else type(failure).__name__
         fields = {"type": type(failure).__name__, "reason": reasons}

@@ -21,3 +21,12 @@
 - Requests and HTTPX phase timers cannot preempt every blocking DNS call, trickled stream or already-running library operation. The job budget gates retries and caps supported timeouts. Browser cleanup and database reporting can finish after that HTTP budget.
 - Empty-run detection uses historical presence by source. Null and duplicate thresholds are heuristics that need same-scope historical tuning. Browser resource requests and origin traffic inside CONNECT are not counted in worker HTTP metrics. Snapshot diff output describes observed historical changes.
 - The general circuit breaker and distributed pacing were deferred. No external site was contacted for P0.6 verification.
+
+## P1.1 limits
+
+- Broker integration used Vinci and Immoland over local HTTP fixtures. Century 21, Tecnocasa and RE/MAX use the same queue execution entry points and retain their existing adapter regression coverage. Their live queue execution was outside this verification.
+- Job registration occurs on valid delivery, so unpublished or waiting commands have no MySQL job row. The existing run table keeps completed outcomes and associates them through its metrics JSON. A killed process can leave committed listings and no terminal run row.
+- The job ID detects conflicts and links executions. Equivalent jobs and broker redeliveries may execute again. Listing and snapshot idempotency comes from the existing transaction, unique key and content hash.
+- Terminal validation and unexpected failures use reject or NACK without requeue. With the current topology RabbitMQ discards those messages after settlement. Connection loss before settlement can redeliver. An outage can prevent the worker from recording a database row, leaving a structured failure log.
+- The blocking clients share an I/O thread with execution. Overlong callbacks can miss heartbeats. PHP polls for normal interrupts between deliveries, and Python closes on KeyboardInterrupt. Reconnection, delayed retries, dead-letter queues, cron and advanced shutdown remain P1.2 work.
+- RabbitMQ and MySQL each have one local node. The broker listeners and persistence were tested on ARM64 with a retained local volume. The restart test covers normal shutdown and startup. The management interface is loopback-only, and local credentials and plaintext AMQP are for the development deployment.

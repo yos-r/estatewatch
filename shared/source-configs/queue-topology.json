@@ -1,0 +1,7 @@
+{
+  "exchange": "estatewatch.jobs",
+  "queues": {
+    "php": {"name": "estatewatch.scrape.php", "routing_key": "scrape.php"},
+    "python": {"name": "estatewatch.scrape.python", "routing_key": "scrape.python"}
+  }
+}

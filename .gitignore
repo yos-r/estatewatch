@@ -26,3 +26,5 @@ apps/python-worker/build/
 !/docs/learning/p0.6-reliability-and-proxies.md
 !/docs/learning/p0.6-exercises.md
 !/docs/sources/reliability-playground.md
+!/docs/learning/p1.1-message-queues.md
+!/docs/sources/queue-fixtures.md

@@ -39,3 +39,10 @@ Compare the app shell with the JSON listing POST, then trace `value[].content` t
 - Investigate a pooled route's outage and recovery before comparing it to an origin 503 or a 403. Confirm Selenium document and image traffic in independent access events.
 - Replay a local listing, change its price, and examine the hash transition and transaction rollback case. Use the quality statistics to find empty inventory, broken selectors and missing fields.
 - [Walkthrough, fifteen answered questions and five interview scenarios](docs/learning/p0.6-reliability-and-proxies.md) · [Three independent exercises and an unsolved debugging case](docs/learning/p0.6-exercises.md)
+
+## P1.1 — Message queues and worker orchestration
+
+- Follow a command from the registry through publisher confirms, a direct binding and a manual-ACK callback. Identify the separate broker, delivery and business outcomes.
+- Use the fixture lab to observe one ready job behind one unacknowledged job. Compare queue waiting time, execution duration and end-to-end latency.
+- Trace a kill after a MySQL listing commit. Check redelivery, persisted run identity and the unchanged snapshot count.
+- Practice reading the RabbitMQ management interface and diagnosing routing, connectivity and queue growth. [Walkthrough, 15 answered questions, five scenarios and unsolved exercises](docs/learning/p1.1-message-queues.md)

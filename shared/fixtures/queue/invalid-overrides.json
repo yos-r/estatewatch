@@ -1,0 +1,15 @@
+{
+  "version": {"schema_version": "2.0"},
+  "unknown source": {"source_code": "fictional"},
+  "disabled source": {"source_code": "mubawab"},
+  "wrong language": {"worker_language": "php"},
+  "boolean": {"limits": {"max_pages": true, "max_listings": 2}},
+  "decimal": {"limits": {"max_pages": 1.0, "max_listings": 2}},
+  "zero": {"limits": {"max_pages": 0, "max_listings": 2}},
+  "scope": {"limits": {"max_pages": 3, "max_listings": 2}},
+  "extra": {"entry_point": "http://fixture.invalid"},
+  "bad identity": {"job_id": "fictional"},
+  "local timestamp": {"requested_at": "2026-12-30T10:00:00+01:00"},
+  "invalid date": {"requested_at": "2026-02-30T10:00:00Z"},
+  "retry": {"attempt": 2}
+}

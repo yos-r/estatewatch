@@ -99,3 +99,17 @@ Implement the unsolved WebDriver listing exercise and diagnose the stale-element
 **Scenario 2.** A search returns HTTP 200 and all expected prices are null. Explain what source evidence distinguishes on-request prices from a broken parser and which data-quality counts would help.
 
 **Unsolved exercise.** Implement the bounded Python retry function and deterministic pytest cases, then compare failure semantics with the PHP transport. [Exercises and debugging case](docs/learning/p0.6-exercises.md) · [Full interview set](docs/learning/p0.6-reliability-and-proxies.md#fifteen-technical-interview-questions)
+
+## P1.1 — RabbitMQ and worker orchestration
+
+1. **When does the publisher report success?** After a broker confirm and a mandatory routing check. Scraping and its business outcome happen later.
+2. **What does prefetch one control?** The number of unacknowledged deliveries held by each worker. It gives other available consumers a chance to receive jobs.
+3. **Why issue a manual ACK after persistence?** A crash before persistence then leaves a delivery that RabbitMQ can recover. A crash after persistence can cause duplicate execution, so listing writes must be idempotent.
+4. **Which durability controls survive a restart?** The durable exchange and queue recover with the persistent accepted messages in the retained broker volume.
+5. **Why does a job ID differ from a run ID?** Redelivery preserves the command identity while execution has its own run identity. The source-scoped listing identity survives across jobs observing the same property.
+
+**Scenario 1.** The PHP queue shows 60 Ready and one Unacked. Explain how the queue counters, consumer prefetch, execution timing and MySQL outcomes distinguish backlog from a stuck consumer.
+
+**Scenario 2.** The publisher gets an ACK and a mandatory return. Trace both protocol responses and explain what the producer should report. Then describe how the investigation differs when the command was routed but the worker is absent.
+
+**Unsolved exercise.** Build a Python producer and consumer for fictional property-processing work. Handle a duplicate after committing the result and before ACK, then diagnose an independently misconfigured route or unreachable broker. [Full interview set and exercise](docs/learning/p1.1-message-queues.md)

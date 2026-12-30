@@ -37,6 +37,11 @@ final class Collection
 
     public function run(array $source, int $pages, int $limit): int
     {
+        return $this->runWithMetrics($source, $pages, $limit)['status'] === 'success' ? 0 : 1;
+    }
+
+    public function runWithMetrics(array $source, int $pages, int $limit, array $jobContext = []): array
+    {
         $lock = $this->database->prepare('SELECT GET_LOCK(?, 0)');
         $name = 'estatewatch:' . parse_url($source['base_url'], PHP_URL_HOST);
         $lock->execute([$name]);
@@ -44,16 +49,16 @@ final class Collection
             throw new \RuntimeException('A collection is already running for this host');
         }
         try {
-            return $this->runLocked($source, $pages, $limit);
+            return $this->runLocked($source, $pages, $limit, $jobContext);
         } finally {
             $this->database->prepare('SELECT RELEASE_LOCK(?)')->execute([$name]);
         }
     }
 
-    private function runLocked(array $source, int $pages, int $limit): int
+    private function runLocked(array $source, int $pages, int $limit, array $jobContext): array
     {
-        $run = bin2hex(random_bytes(16));
-        $context = ['source' => $source['code'], 'run_id' => $run, 'correlation_id' => $run,
+        $run = $jobContext['run_id'] ?? bin2hex(random_bytes(16));
+        $context = $jobContext + ['source' => $source['code'], 'run_id' => $run, 'correlation_id' => $run,
             'worker_language' => $source['worker_language'], 'strategy' => $source['extraction_strategy']];
         $start = $this->database->query('SELECT UTC_TIMESTAMP(6)')->fetchColumn();
         $clock = hrtime(true);
@@ -187,7 +192,7 @@ final class Collection
         );
         $statement->execute([$run, $source['code'], $start, $status, ListingContract::json($metrics)]);
         $this->log->info('collection_finished', $metrics);
-        return $status === 'success' ? 0 : 1;
+        return $metrics;
     }
 
     private function capture(array $context, string $category, string $operation, ?string $condition = null): void

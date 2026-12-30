@@ -15,7 +15,7 @@ make listings
 make runs
 ```
 
-The workers run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional HTTP request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
+Direct CLI scrapes run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional HTTP request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
 
 ### Explicit live smoke tests
 
@@ -74,3 +74,30 @@ The HTTP workers use an explicit proxy configuration, bounded retries, per-domai
 - `make proxy-health` and `make proxy-logs` show lab route health and access events. `make snapshots SOURCE=immoland` displays observed changes and prices. `make logs SOURCE=immoland` displays MySQL run metrics.
 
 [Setup and measured results](DEMO.md#p06-local-reliability-lab) · [Technical walkthrough](docs/learning/p0.6-reliability-and-proxies.md) · [Unsolved exercises](docs/learning/p0.6-exercises.md)
+
+## P1.1 — RabbitMQ queue workers
+
+```sh
+make up
+make migrate
+make broker-up
+make broker-health
+make test-queue
+make queues
+make jobs
+make runs
+```
+
+The fixture suite starts a disposable broker and database, publishes real commands, runs both workers, verifies persistence and redelivery, then removes the fixture project. The standard development broker is independent. The first publisher or worker connection declares the exchange and queues. Open [local RabbitMQ management](http://127.0.0.1:15672) using the credentials in your environment or the local defaults in [.env.example](.env.example).
+
+| Command | Behavior |
+| --- | --- |
+| make broker-up / make broker-down / make broker-health | Start and wait, stop without deleting broker data, or check broker listeners |
+| make publish SOURCE=vinci MAX_PAGES=1 MAX_LISTINGS=2 | Publish a command and wait for broker confirmation and routing |
+| ESTATEWATCH_QUEUE_LIVE=1 make worker-php | Run the PHP queue worker in a foreground Compose process |
+| ESTATEWATCH_QUEUE_LIVE=1 make worker-python | Run the Python queue worker in a separate foreground Compose process |
+| make scrape SOURCE=immoland MAX_PAGES=1 MAX_LISTINGS=2 | Execute directly and wait for collection, independently of RabbitMQ |
+| make queues | Inspect ready, unacknowledged and consumer counts |
+| make jobs / make runs | List consumed job identities and persisted run outcomes |
+
+Review source access conditions before enabling live workers. PHP handles Vinci, Century 21 and Tecnocasa. Start Selenium first for live Tecnocasa. Python handles Immoland and RE/MAX. Press Ctrl+C to stop a foreground worker. [Controlled reproduction](DEMO.md#p11-rabbitmq-queue-lab) · [Queue walkthrough and exercise](docs/learning/p1.1-message-queues.md)

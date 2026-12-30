@@ -133,3 +133,31 @@ test-browser-proxy: proxy-up
 
 snapshots:
 	$(worker) $(cli) snapshots "$(SOURCE)"
+
+.PHONY: broker-up broker-down broker-health worker-php worker-python publish queues jobs test-queue
+broker-up:
+	docker compose up -d --wait --wait-timeout 90 rabbitmq
+
+broker-down:
+	docker compose stop rabbitmq
+
+broker-health:
+	docker compose exec -T rabbitmq rabbitmq-diagnostics -q check_port_connectivity
+
+worker-php:
+	$(worker) $(cli) consume
+
+worker-python:
+	$(run) python python -m estatewatch consume
+
+publish:
+	$(run) --no-deps -e MAX_PAGES -e MAX_LISTINGS php $(cli) publish "$$SOURCE"
+
+queues:
+	docker compose exec -T rabbitmq sh -ec 'rabbitmqctl list_queues -p "$$RABBITMQ_DEFAULT_VHOST" name messages_ready messages_unacknowledged consumers'
+
+jobs:
+	$(worker) $(cli) jobs
+
+test-queue:
+	python3 infrastructure/queue/test_queue.py

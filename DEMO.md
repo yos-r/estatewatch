@@ -418,3 +418,98 @@ The browser cleanup assertions poll the Grid's session registry for up to three 
 | Documentation | `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md`, a new playground source note, walkthrough and exercise set. |
 
 The new runtime infrastructure uses a local Debian image with Squid, `apache2-utils` and cURL, Toxiproxy 2.12.0, and a standard-library Python TLS origin. Squid and Toxiproxy were inspected as ARM64 images. Local certificate generation uses OpenSSL on the host. Existing worker dependencies and the database schema required no additional packages or migration.
+
+## P1.1 RabbitMQ queue lab
+
+### Reproduce the automated scenarios
+
+```sh
+make test-queue
+make test
+make test-browser
+make test-http-lab
+make broker-up
+make broker-health
+docker image inspect rabbitmq:4.2.5-management --format '{{.Os}}/{{.Architecture}}'
+```
+
+The queue suite needs Docker Compose, Make and host Python 3. It builds the two worker images, creates a uniquely named fixture-only Compose project, and uses its own broker and database volumes. Port 15673 is the default for the fixture management API. Set ESTATEWATCH_QUEUE_TEST_PORT if it is in use. The fixture project is removed after the run. Published fixture limits and the dedicated origin make this integration independent of public websites.
+
+### Observed on Apple Silicon
+
+RabbitMQ reported 4.2.5 and the running Linux container reported aarch64. Docker reported linux/arm64 for the image, and broker listener health passed. Port 5672 was internal to Compose and the primary management port was bound to 127.0.0.1.
+
+| Scenario | Measured result |
+| --- | --- |
+| A/B Decoupling and routing | Both queues had one ready message with workers stopped. Starting Python drained Immoland while the Vinci delivery remained ready. PHP then completed Vinci. Each run carried the matching job ID. |
+| C Prefetch and ACK | With two pending PHP commands, the ready/unacked pair changed from (2, 0) to (1, 1). A worker held only one delivery even while its second detail response was delayed. Both positive settlements eventually drained the queue. |
+| D Crash and redelivery | The test observed the first listing commit, killed the PHP consumer before ACK and saw (2, 0) again. The replacement consumer reported redelivered=true, reused one listing and inserted one. The redelivered execution took 9,046 ms in the recorded run. |
+| E Durability | Both queues had (1, 0) before and after a normal broker stop and start with its volume retained. Both commands subsequently completed. |
+| F Invalid work and temporary failures | PHP rejected malformed JSON. Python rejected a misrouted command and NACKed a simulated database connection failure. The test also rejected a changed envelope using an existing job ID. Deliveries drained without requeue. A deliberately unbound key returned to a mandatory confirm-mode publisher. |
+| G Shared contract | The PHP publisher emitted both commands. PHP and Python validated and executed their own messages, and their offline suites agreed on the shared fixture corpus. |
+| H Direct CLI | The actual Make scrape entry point ran Vinci and Immoland successfully with RabbitMQ stopped. The PHP producer exited without reporting success while the broker was down. The direct CLI wrote two synchronous run rows and preserved fixture listing and snapshot counts. |
+
+The final fixture counts were two Vinci listings with two snapshots and one Immoland listing with one snapshot. The normal durability replay added no snapshots. Re-publishing the exact Immoland envelope kept one job row and yielded two successful run rows for that UUID, with the listing and snapshot counts unchanged. The browser walkthrough opened the fixture broker in Chrome. The exchange detail showed the direct bindings, and the queue view showed ready/unacked/total progressing (1, 0, 1), (0, 1, 1), then (0, 0, 0). The manual-delivery and consumer ACK rates each showed 0.20/s at separate samples. The channel, connection and consumer views displayed the running AMQP 0-9-1 consumer and its acknowledgement and prefetch columns.
+
+| Command | Observed |
+| --- | --- |
+| make test-php | 35 tests and 207 assertions |
+| make test-db | 2 tests and 15 assertions |
+| make test-python | 124 passed, 10 deselected |
+| make test-python-db | 4 passed, 130 deselected |
+| make test-browser | 5 tests and 69 assertions |
+| make test-http-lab | 1 PHPUnit test with 9 assertions and 2 pytest tests |
+| make test-queue | Broker scenarios A–H passed over controlled HTTP and MySQL |
+
+### Milestone file inventory
+
+| Area | Added | Updated |
+| --- | --- | --- |
+| Infrastructure | infrastructure/queue/{compose.test.yaml,fixtures.php,test_queue.py} | compose.yaml, Makefile, .env.example, .gitignore, infrastructure/docker/php.Dockerfile |
+| Contract and MySQL | shared/schemas/scrape-job.schema.json, shared/source-configs/queue-topology.json, shared/fixtures/queue/{job.json,invalid-overrides.json}, database/migrations/002_scrape_jobs.sql | |
+| PHP | apps/php-worker/src/Queue/{Broker.php,Jobs.php}, apps/php-worker/src/Scrape.php, apps/php-worker/tests/JobsTest.php | apps/php-worker/bin/estatewatch, apps/php-worker/src/Collection.php, apps/php-worker/composer.json, apps/php-worker/composer.lock |
+| Python | apps/python-worker/estatewatch/queue.py, apps/python-worker/tests/unit/test_queue.py | apps/python-worker/estatewatch/cli.py, apps/python-worker/pyproject.toml |
+| Documentation | docs/learning/p1.1-message-queues.md, docs/sources/queue-fixtures.md | README.md, PROGRESS.md, LEARNING.md, INTERVIEW.md, LIMITATIONS.md, DEMO.md |
+
+### Reproduce the management views interactively
+
+From the repository root, set up a separate named fixture project. These commands use local development defaults. Use the broker account configured for the fixture project if your environment overrides them.
+
+```sh
+export COMPOSE_FILE=compose.yaml:infrastructure/queue/compose.test.yaml
+export COMPOSE_PROJECT_NAME="estatewatch-queue-ui-$(date +%s)"
+export RABBITMQ_MANAGEMENT_PORT=15673
+make up
+make migrate
+docker compose up -d --wait queue-fixtures
+make broker-up
+make publish SOURCE=vinci MAX_PAGES=1 MAX_LISTINGS=2
+make publish SOURCE=immoland MAX_PAGES=1 MAX_LISTINGS=1
+make queues
+```
+
+Sign in at http://127.0.0.1:15673. From Exchanges open estatewatch.jobs and expand Bindings. Open the PHP queue and note the Ready count. To give the interface time to sample the intermediate state, run the PHP worker with extra fixture pacing. The fixture's second detail also waits seven seconds.
+
+```sh
+docker compose run --no-deps -d -T --name "$COMPOSE_PROJECT_NAME-php" \
+  -e HTTP_REQUEST_DELAY_MS=15000 php php bin/estatewatch consume
+docker compose run --no-deps -d -T --name "$COMPOSE_PROJECT_NAME-python" \
+  python python -m estatewatch consume
+```
+
+Watch ready drop and unacked rise, then check the Consumer ack rate and Total after collection. Inspect Connections and Channels while the workers wait for more work. Expand Consumers in the queue detail and compare Ack required and Prefetch count with your expectation. Match the logs to the database.
+
+```sh
+docker logs "$COMPOSE_PROJECT_NAME-php"
+docker logs "$COMPOSE_PROJECT_NAME-python"
+make queues
+make jobs
+make runs
+docker kill --signal INT "$COMPOSE_PROJECT_NAME-php" "$COMPOSE_PROJECT_NAME-python"
+docker wait "$COMPOSE_PROJECT_NAME-php" "$COMPOSE_PROJECT_NAME-python"
+docker rm "$COMPOSE_PROJECT_NAME-php" "$COMPOSE_PROJECT_NAME-python"
+docker compose --profile queue down -v
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME RABBITMQ_MANAGEMENT_PORT
+```
+
+The cleanup command deletes this disposable fixture project's volumes. Use make broker-down to stop the normal broker with its data retained. [Walkthrough and exercise](docs/learning/p1.1-message-queues.md)
