@@ -1,0 +1,33 @@
+# Learning guide
+
+## P0.1 — From public HTML to a repeatable database observation
+
+Budget 5–6 study hours. Use the first hour for access checks and HTML inspection, then trace discovery, mapping and storage before running the demo. Spend the final hour comparing raw and normalized fields and answering the interview prompts.
+
+1. **Discovery.** Use DevTools View Source or curl to inspect the initial response. The rendered Vinci card is visually useful, while the serialized loader provides the stable ID. Try locating the detail route from the public application link code.
+2. **Parsing.** Step through the index method in `Parser.php`. Its CSS selector locates a script node, and the loader reader accepts a bounded number of nested literal levels. Test a selector change with the local fixture.
+3. **Normalization.** Follow `price_final` from the literal lexer to PDO. The lexer retains numeric tokens as text. Compare fractional prices with locale-formatted text and examine why `1,234` needs source context. Inspect the room and land conflict tests.
+4. **Persistence.** Read the unique index and row lock together. The unique index arbitrates stable identity, and the lock serializes content comparison and history creation. Compare first-seen, last-seen and snapshot counts across the two demo runs.
+5. **Debugging.** Inspect the run metrics first. HTTP errors point to the network and access layer. A 200 response with a selector failure points to the representation or an interstitial. A validation error identifies a schema path. For a database issue, confirm MySQL health, migration status and the committed run counters.
+
+[Walk through a bounded live run](DEMO.md) and [practice explaining your decisions](INTERVIEW.md).
+
+## P0.2 — Python from Requests to MySQL
+
+Run `make test-python` and trace one fixture through `parse_index`, `parse_detail`, the mapper, and the two validation layers. Compare the money fixtures against PHP `Terms`. Then run `make test-python-db` to follow the same input through an insert, a replay, and a price change. The Python walkthrough covers packaging and imports, HTTP sessions, dataclasses and Pydantic, collections and generators, DB-API transactions, logging and pytest. [Python worker walkthrough and independent exercise](docs/learning/p0.2-python-worker.md)
+
+## P0.3 — A second PHP adapter through the same runner
+
+Trace one Century 21 card through `DOMDocument`, `DOMXPath`, the adapter's URL and identity checks, and the shared canonical mapper boundary. Compare a relative XPath with the equivalent CSS selector and replay the heading redesign with PHPUnit. The guide covers the interface change, metadata precedence and a separate unsolved exercise. [Century 21 walkthrough](docs/learning/p0.3-adapter-reusability.md)
+
+## P0.4 — From browser traffic to an HTTPX adapter
+
+Compare the app shell with the JSON listing POST, then trace `value[].content` through the strict source models and canonical mapper. Explain which browser headers were unnecessary in the cURL probe, how a pooled client keeps ordinary cookies, and why the worker advances `skip` using a stable page size. Reproduce the schema-change test and loopback benchmark before attempting the independent exercise. [Network extraction walkthrough](docs/learning/p0.4-network-extraction.md)
+
+## P0.5 — Tecnocasa and browser automation
+
+- Follow a W3C command from `RemoteWebDriver::create()` through Selenium Standalone, the Chromium node and ChromeDriver. Inspect one busy slot during a test and the free slot after `quit()`.
+- Explain why the live result heading, card link and active page are stronger readiness signals than `document.readyState`. Reproduce delayed rendering, disabled controls, stale nodes, duplicate batches and expiry in the playground.
+- Compare remote element requests with a rendered DOM snapshot fed to DomCrawler. Use the controlled timings to distinguish startup, navigation, explicit wait, extraction and persistence costs.
+- Compare the PHP and Python clients using the same browser service and cookie profile lifetime. Use the debugging exercise to practice handling a DOM replacement.
+- [Walkthrough, measurements and independent exercises](docs/learning/p0.5-browser-automation.md)

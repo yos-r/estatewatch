@@ -1,0 +1,63 @@
+# Progress
+
+## P0.1 — Foundation and Vinci PHP adapter
+
+**Status** Implemented, tested and verified through bounded live collection on 2026-12-29.
+
+- Preserved the supplied master specification in `spec-p0.md` and added persistent working instructions in `AGENTS.md`.
+- Created the draft 2020-12 contract, French and Arabic normalization dictionaries, source registry, MySQL tables and the Docker PHP worker. All six registry entries are seeded into MySQL.
+- Built Vinci discovery and detail parsing against the observed TanStack Router loader data. Direct inspection verified page 2 and the detail route. The two live worker runs each used one index page and three detail pages.
+- Verified ARM64 MySQL 8.4.13 and PHP 8.3.38 containers on OrbStack. MySQL remains healthy. PHP runs on demand.
+- Ran nine offline tests with 34 assertions and one MySQL integration test with 10 assertions. The integration test verified URL fallback identity, exact fractional prices, repeat persistence and a price-change snapshot.
+- Repeated the bounded live collection. MySQL contains three live Vinci rows and one baseline snapshot per row. All three rows advanced last-seen on the second run.
+
+| Run | HTTP 200 | Validated | Inserted | Updated | Unchanged | Duration |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 4 | 3 | 3 | 0 | 0 | 5.493 s |
+| Second | 4 | 3 | 0 | 0 | 3 | 5.415 s |
+
+Each run logged 810,405 decoded response bytes and no retries or collection errors. The logs include data-quality warnings for ambiguous areas, unmapped amenities and unverified source timestamps. [Demo and reproduction](DEMO.md)
+
+## P0.2 — Immoland Python worker
+
+**Status** Implemented and verified on 2026-12-29.
+
+- Added the ARM64 Python 3.12 worker and registry-based CLI routing. The worker uses the existing migrations, source seed, MySQL service and per-host lock.
+- Verified the public search, its linked second page and two representative detail pages. The implementation uses HTML with embedded JSON-LD and retains the nine original blank filters.
+- First live run collected 14 listings across two index pages. The three-record live repeat reported three unchanged. MySQL retained 14 source identities and 14 snapshots, and the replay advanced last-seen on its three records.
+- Offline verification passed 47 Python tests and 11 PHP tests. Local MySQL integration passed two Python tests and one PHP test. The fixture replay wrote one listing, kept one baseline snapshot through an identical replay and added a second snapshot on a price change. Fixture data was removed.
+- PHP validated and reproduced hashes for 14 persisted Python records. Python verified the same contract, identity and hash for 10 existing PHP records. The two workers independently checked the shared normalization and canonical vectors.
+- Coverage is bounded by the source registry, with unqualified area, unverified bathroom zeros and timezone-free publication dates retained as raw evidence. See [the Immoland source notes](docs/sources/immoland.md), [test and live commands](DEMO.md) and [the Python walkthrough](docs/learning/p0.2-python-worker.md).
+
+## P0.3 — Century 21 PHP adapter and reusability
+
+**Status** Implemented and verified with approved live collection on 2026-12-29.
+
+- Public consultation returned HTTP 200 for the supplied search, the published second page and two representative detail pages. Both search pages contained nine cards with disjoint IDs. The search and detail structures support static HTML extraction with DOMXPath, supplemented by property JSON-LD.
+- The project operator confirmed approval before the source was enabled. The bounded run collected 18 listings across two index pages. A repeat of three listings reported all three unchanged. MySQL holds 18 live source identities and one snapshot per listing. No fixture listings were written.
+- Added the Century 21 adapter, parser and mapper. Small adapter and mapper interfaces remove the runner's Vinci-specific type dependency. Vinci retains its original parser and mapping behavior. Both use the same transport, terms, validator, PDO repository and Monolog events.
+- `make test-php` passed 23 offline tests and 130 assertions, including the existing Vinci suite. `make test-python` passed 47 offline tests. The older XPath failed on the new redesign fixture and the revised XPath passed on both layouts. Deterministic offline replay reproduced the same identity and content hash.
+- `make sources` reports Century 21 as verified. A read-only check validated all 18 stored JSON records against the shared schema and matched their IDs, references, URLs, amounts and hashes to the database columns. Both successful runs were recorded.
+- [Source investigation](docs/sources/century21.md) · [Reproduction](DEMO.md#p03-century-21-live-verification) · [XPath walkthrough and exercise](docs/learning/p0.3-adapter-reusability.md)
+
+## P0.4 — RE/MAX network inspection and JSON extraction
+
+**Status** Implemented, fixture-tested, and verified through bounded live collection and replay on 2026-12-29.
+
+- The exact index URL returned a 2,602-byte client-rendered shell. The operator's Chrome capture identified a same-origin JSON POST. A minimal independent cURL POST returned two structured results without authentication, prior document access, cookies, or browser headers.
+- The adapter uses HTTPX 0.29.0, strict Pydantic models for the critical response shape, and source-scoped UUIDs. It preserves UI visibility and country/transaction filters and uses `skip` and `top` with up to two pages and 20 listings.
+- First live run inserted four listings via two HTTP 200 responses. The replay found the same four unchanged. The runs took 4.175 s and 1.555 s and each decoded 63,637 body bytes. MySQL holds four RE/MAX records and four baseline snapshots. All four last-seen timestamps advanced.
+- Offline verification passed 80 Python tests, including 33 RE/MAX tests and eight Immoland adapter tests. Local MySQL integration passed three Python tests. PHP passed 23 offline tests with 130 assertions and one MySQL test with 10 assertions. The controlled benchmark measured 0.192 ms per JSON parse and 0.538 ms per HTML parse for equivalent two-record projections.
+- [Source evidence](docs/sources/remax.md) · [Reproduction](DEMO.md#p04-remax-live-verification) · [Walkthrough, interview practice, and exercise](docs/learning/p0.4-network-extraction.md)
+
+## P0.5 — Tecnocasa through Selenium Remote WebDriver
+
+**Status** Implemented, fixture-tested, and verified through bounded live discovery, detail collection and MySQL replay on 2026-12-30.
+
+- Verified that Tecnocasa returns server-supplied templates and mounts visible cards after JavaScript initialization. The first two numbered pages each rendered 15 distinct result cards. The production adapter followed the next numbered link to select 16 unique candidates in a two-page discovery-only run.
+- Added an optional ARM64 Selenium Standalone service with one session slot, a PHP 8.3 WebDriver client and a fictional browser playground. Chromium and ChromeDriver both reported 143.0.7499.169. The same remote session navigates both index and detail pages and is released from `finally`.
+- First live collection inserted two records in 6.310 s. The same bounds replayed two unchanged in 5.379 s. The read-only MySQL query confirmed matching canonical hashes, exact decimal prices, preserved first-seen values, advanced last-seen values and one snapshot per listing.
+- `make test-php` passed 28 tests with 157 assertions. `make test-db` passed one test with 10 assertions. Python passed 80 offline and three MySQL tests. These suites ran with both browser services stopped. Browser integration passed five tests with 68 assertions. The Selenium status endpoint reported a free slot after success and the controlled timeout and denial tests.
+- The optional Python Selenium companion extracted both expected fictional records. The controlled comparison measured 11 per-element operations in 43.07 ms versus one HTML snapshot with local parsing in 1.12 ms. The full timings and limitations are in the walkthrough.
+- The PHP playground exercise printed the initial two listings and the final four unique listings. The Selenium slot reported `session: null` after exit, and the browser suite passed again with five tests and 68 assertions.
+- [Source investigation](docs/sources/tecnocasa.md) · [Reproduction and results](DEMO.md#p05-tecnocasa-and-selenium) · [Browser walkthrough and independent exercises](docs/learning/p0.5-browser-automation.md)

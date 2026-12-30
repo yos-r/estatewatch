@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EstateWatch;
 
+use EstateWatch\Browser\BrowserException;
+use EstateWatch\Browser\BrowserSession;
 use EstateWatch\Http\FetchFailure;
 use EstateWatch\Http\Transport;
 use EstateWatch\Normalization\ListingContract;
@@ -15,17 +17,19 @@ use JsonException;
 use PDO;
 use PDOException;
 use Psr\Log\LoggerInterface;
+use Throwable;
 use UnexpectedValueException;
 
 final class Collection
 {
     public function __construct(
         private readonly PDO $database,
-        private readonly Transport $http,
+        private readonly ?Transport $http,
         private readonly ListingAdapter $adapter,
         private readonly ListingMapper $mapper,
         private readonly ListingContract $contract,
         private readonly LoggerInterface $log,
+        private readonly ?BrowserSession $browser = null,
     ) {}
 
     public function run(array $source, int $pages, int $limit): int
@@ -46,7 +50,10 @@ final class Collection
         $counts = array_fill_keys(['discovered', 'parsed', 'validated', 'inserted', 'updated', 'unchanged', 'duplicates', 'errors', 'validation_failures'], 0);
         $seen = [];
         $blocked = false;
+        $persistenceMs = 0.0;
+        $failureCategory = null;
         try {
+            $this->browser?->start();
             foreach ($this->adapter->discover($pages) as $candidate) {
                 $counts['discovered']++;
                 if (isset($seen[$candidate['id']])) {
@@ -60,7 +67,12 @@ final class Collection
                     $record = $this->mapper->map($detail, $candidate['url'], $source);
                     $this->contract->validate($record);
                     $counts['validated']++;
-                    $counts[$repository->save($record)]++;
+                    $persistStarted = hrtime(true);
+                    try {
+                        $counts[$repository->save($record)]++;
+                    } finally {
+                        $persistenceMs += BrowserSession::elapsed($persistStarted);
+                    }
                     if ($record['metadata']['validation_warnings'] !== []) {
                         $this->log->warning('listing_quality', $context + [
                             'external_id' => $candidate['id'], 'warnings' => $record['metadata']['validation_warnings'],
@@ -75,28 +87,70 @@ final class Collection
                 } catch (DomainException|UnexpectedValueException|JsonException $failure) {
                     $counts['errors']++;
                     $counts['validation_failures'] += (int) ($failure instanceof DomainException);
-                    $this->log->warning('listing_rejected', $context + ['external_id' => $candidate['id'], 'reason' => $failure->getMessage()]);
+                    $failureCategory = $failure instanceof DomainException ? 'validation_failure' : 'parsing_failure';
+                    $this->capture($context, $failureCategory, 'listing');
+                    $this->log->warning('listing_rejected', $context + [
+                        'external_id' => $candidate['id'], 'category' => $failureCategory, 'reason' => $failure->getMessage(),
+                    ]);
                 }
                 if (count($seen) >= $limit) {
                     break;
                 }
             }
-        } catch (FetchFailure|UnexpectedValueException|JsonException|PDOException $failure) {
+        } catch (Throwable $failure) {
+            if ($this->browser === null && !$failure instanceof FetchFailure && !$failure instanceof UnexpectedValueException
+                && !$failure instanceof JsonException && !$failure instanceof PDOException) {
+                throw $failure;
+            }
             $counts['errors']++;
-            $blocked = $failure instanceof FetchFailure && in_array($failure->category, ['access_denied', 'authentication_failure', 'rate_limit'], true);
-            $reason = $failure instanceof PDOException ? 'persistence_failure' : $failure->getMessage();
-            $this->log->error('collection_interrupted', $context + ['reason' => $reason]);
+            $blocked = $failure instanceof BrowserException ? $failure->isBlocked()
+                : ($failure instanceof FetchFailure && in_array($failure->category, ['access_denied', 'authentication_failure', 'rate_limit'], true));
+            $failureCategory = match (true) {
+                $failure instanceof BrowserException, $failure instanceof FetchFailure => $failure->category,
+                $failure instanceof PDOException => 'persistence_failure',
+                $failure instanceof UnexpectedValueException, $failure instanceof JsonException => 'parsing_failure',
+                default => 'unexpected_failure',
+            };
+            $this->capture($context, $failureCategory,
+                $failure instanceof BrowserException ? $failure->operation : 'collection',
+                $failure instanceof BrowserException ? $failure->condition : null);
+            $this->log->error('collection_interrupted', $context + [
+                'category' => $failureCategory,
+                'reason' => $failure instanceof PDOException || $failureCategory === 'unexpected_failure'
+                    ? $failureCategory : $failure->getMessage(),
+            ]);
+        } finally {
+            try {
+                $this->browser?->quit();
+            } catch (Throwable $cleanup) {
+                $counts['errors']++;
+                $failureCategory ??= 'browser_cleanup_failed';
+                $this->log->error('browser_cleanup_failed', $context + ['type' => $cleanup::class]);
+            }
         }
         $stored = $counts['inserted'] + $counts['updated'] + $counts['unchanged'];
         $status = $blocked ? 'blocked' : ($stored === 0 ? 'failed' : ($counts['errors'] === 0 ? 'success' : 'partial'));
-        $metrics = $context + $counts + $this->http->metrics() + [
+        $metrics = $context + $counts + ($this->http?->metrics() ?? $this->browser?->metrics() ?? []) + [
             'status' => $status, 'duration_ms' => (int) round((hrtime(true) - $clock) / 1e6),
         ];
+        if ($this->browser !== null) {
+            $metrics['persistence_ms'] = round($persistenceMs, 2);
+            $metrics['failure_category'] = $failureCategory;
+        }
         $statement = $this->database->prepare(
             'INSERT INTO scrape_runs (id, source_code, started_at, finished_at, status, metrics) VALUES (?, ?, ?, UTC_TIMESTAMP(6), ?, ?)'
         );
         $statement->execute([$run, $source['code'], $start, $status, ListingContract::json($metrics)]);
         $this->log->info('collection_finished', $metrics);
         return $status === 'success' ? 0 : 1;
+    }
+
+    private function capture(array $context, string $category, string $operation, ?string $condition = null): void
+    {
+        try {
+            $this->browser?->diagnostics($context, $category, $operation, $condition);
+        } catch (Throwable $failure) {
+            $this->log->warning('browser_diagnostics_failed', $context + ['type' => $failure::class]);
+        }
     }
 }

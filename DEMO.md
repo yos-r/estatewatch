@@ -188,3 +188,96 @@ docker compose run --rm --no-deps -T -e PYTHONPATH=. python python tests/benchma
 ```
 
 [Full benchmark and independent exercises](docs/learning/p0.4-network-extraction.md#performance-measurements)
+
+## P0.5 — Tecnocasa and Selenium
+
+Verified on 2026-12-30 in OrbStack on Darwin ARM64. Selenium Standalone 4.39.0, native `linux/arm64`; Chromium and ChromeDriver both 143.0.7499.169. PHP 8.3.38 passed its Composer platform check with ZIP and `php-webdriver/webdriver` 1.16.0.
+
+```sh
+make up
+make migrate
+make sources
+make browser-up
+make browser-health
+docker compose exec -T selenium sh -c 'uname -m; chromium --version; chromedriver --version'
+BROWSER_TEST_METRICS=1 make test-browser
+make browser-benchmark
+make browser-python
+docker compose exec -T selenium curl -fsS http://localhost:4444/status
+```
+
+The controlled browser suite passed 5 tests and 68 assertions. It round-tripped two fictional records through canonical validation and MySQL twice, leaving the same two unique identities and baseline snapshots before deleting the fixture rows. The final controlled database replay took 336 ms. The timeout test produced sanitized HTML and a local screenshot in its temporary artifact directory. Selenium reported one available slot and zero active sessions after the suite. The optional Python client printed `demo-101` and `demo-102` with their visible titles and prices and released its slot. See the [browser comparison](docs/learning/p0.5-browser-automation.md#measurements) for timing and byte counts.
+
+### PHP click-pagination exercise
+
+```sh
+make browser-exercise
+docker compose exec -T selenium curl -fsS http://localhost:4444/status | jq '[.value.nodes[].slots[].session]'
+```
+
+The script printed `Ventes fictives à Grand Tunis`, then a JSON array with `ex-01` and `ex-02`, followed by a JSON array with `ex-01` through `ex-04` in discovery order. Selenium reported `[null]` immediately afterward. See the [playground selectors and batch behavior](docs/sources/playground-exercise.md).
+
+### PHP stale-element debugging exercise
+
+```sh
+make browser-stale-reproduce
+make browser-stale
+```
+
+The first command demonstrates `StaleElementReferenceException` when reading the saved card after clicking **Remplacer la première annonce**. The second waits for the old card to detach, then prints the replacement. Both readings show `demo-101`, `Appartement à El Menzah`, and `385 500 DT`.
+
+### Explicit live reproduction
+
+Review the [Tecnocasa access and scope notes](docs/sources/tecnocasa.md) before running.
+
+```sh
+BROWSER_DIAGNOSTICS=1 make scrape SOURCE=tecnocasa MAX_PAGES=1 MAX_LISTINGS=2
+BROWSER_DIAGNOSTICS=1 make scrape SOURCE=tecnocasa MAX_PAGES=1 MAX_LISTINGS=2
+make logs SOURCE=tecnocasa
+make listings
+```
+
+| Observed run | Index / detail visits | Parsed / validated | Inserted | Unchanged | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 1 / 2 | 2 / 2 | 2 | 0 | 6.310 s |
+| Replay | 1 / 2 | 2 / 2 | 0 | 2 | 5.379 s |
+
+Each run created one Selenium session. The read-only validation matched the persisted IDs, references, prices and content hashes to their canonical JSON. The live IDs were `72531` and `75034` with amounts `280000.000` and `710000.000` TND. Each retained its first-seen time and one snapshot, and its last-seen time advanced on replay. The database also contained Vinci, Immoland, Century 21 and RE/MAX listings.
+
+### Verify live page 2 without fetching details
+
+```sh
+docker compose run --rm -T php php <<'PHP'
+<?php
+require 'vendor/autoload.php';
+use EstateWatch\Browser\{BrowserConfig, BrowserSession};
+use EstateWatch\Sources\Tecnocasa\{Adapter, Parser};
+
+$session = new BrowserSession(BrowserConfig::environment());
+try {
+    $session->start();
+    $adapter = new Adapter($session, new Parser(), 'https://www.tecnocasa.tn' . Parser::INDEX_PATH, 16, 1500);
+    $cards = $adapter->discover(2);
+    echo json_encode([
+        'discovered' => count($cards),
+        'unique' => count(array_unique(array_column($cards, 'id'))),
+        'metrics' => $session->metrics(),
+    ], JSON_THROW_ON_ERROR), PHP_EOL;
+} finally {
+    $session->quit();
+}
+PHP
+```
+
+The run returned 16 unique candidates using two browser navigations and two waits. It wrote no listing rows. Treat counts as observations on the investigation date.
+
+### Regressions with the browser stopped
+
+```sh
+make browser-down
+make test
+make sources
+make logs SOURCE=tecnocasa
+```
+
+PHP offline passed 28 tests and 157 assertions, including five Tecnocasa parser/mapper tests, existing Vinci and Century 21 suites, and shared contract checks. PHP MySQL passed one test and 10 assertions. Python passed 80 offline and three MySQL tests, including Immoland and RE/MAX. Registry and run reporting remained available with the browser services stopped.

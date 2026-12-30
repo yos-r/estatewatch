@@ -24,6 +24,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
       HTTP_REQUEST_DELAY_MS: ${HTTP_REQUEST_DELAY_MS:-}
+      SELENIUM_URL: ${SELENIUM_URL:-http://selenium:4444}
     volumes:
       - ./apps/python-worker/estatewatch:/app/apps/python-worker/estatewatch:ro
       - ./apps/python-worker/tests:/app/apps/python-worker/tests:ro
@@ -39,14 +40,59 @@ services:
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-EstateWatchEngine/0.1 (bounded portfolio monitor)}
+      SELENIUM_URL: ${SELENIUM_URL:-http://selenium:4444}
+      BROWSER_NAME: ${BROWSER_NAME:-}
+      BROWSER_HEADLESS: ${BROWSER_HEADLESS:-}
+      BROWSER_WIDTH: ${BROWSER_WIDTH:-}
+      BROWSER_HEIGHT: ${BROWSER_HEIGHT:-}
+      BROWSER_CONNECT_MS: ${BROWSER_CONNECT_MS:-}
+      BROWSER_COMMAND_MS: ${BROWSER_COMMAND_MS:-}
+      BROWSER_PAGE_SECONDS: ${BROWSER_PAGE_SECONDS:-}
+      BROWSER_SCRIPT_SECONDS: ${BROWSER_SCRIPT_SECONDS:-}
+      BROWSER_WAIT_SECONDS: ${BROWSER_WAIT_SECONDS:-}
+      BROWSER_POLL_MS: ${BROWSER_POLL_MS:-}
+      BROWSER_DELAY_MS: ${BROWSER_DELAY_MS:-}
+      BROWSER_DIAGNOSTICS: ${BROWSER_DIAGNOSTICS:-}
     volumes:
       - ./apps/php-worker/bin:/app/apps/php-worker/bin:ro
       - ./apps/php-worker/src:/app/apps/php-worker/src:ro
       - ./apps/php-worker/tests:/app/apps/php-worker/tests:ro
       - ./shared:/app/shared:ro
       - ./database:/app/database:ro
+      - ./var/browser:/app/var/browser
     depends_on:
       mysql:
         condition: service_healthy
+  selenium:
+    image: selenium/standalone-chromium:4.39.0-20251212
+    profiles: [browser]
+    shm_size: 1gb
+    mem_limit: 2g
+    environment:
+      SE_NODE_MAX_SESSIONS: "1"
+      SE_NODE_SESSION_TIMEOUT: "90"
+      SE_SESSION_REQUEST_TIMEOUT: "15"
+      SE_SESSION_RETRY_INTERVAL: "2"
+      SE_START_VNC: "false"
+      SE_START_NO_VNC: "false"
+    healthcheck:
+      test: ["CMD", "/opt/bin/check-grid.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  playground:
+    image: php:8.3-cli
+    profiles: [browser]
+    command: ["php", "-S", "0.0.0.0:8000", "/playground/router.php"]
+    volumes:
+      - ./apps/playground:/playground:ro
+      - ./shared/fixtures/tecnocasa:/fixtures:ro
+    ports:
+      - "127.0.0.1:8095:8000"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8000/health') === 'ok' ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
 volumes:
   mysql-data:

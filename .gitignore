@@ -13,3 +13,11 @@ apps/python-worker/build/
 *.md
 !docs/learning/p0.4-network-extraction.md
 
+/var/browser/
+!docs/learning/p0.5-browser-automation.md
+!/docs/sources/playground-exercise.md
+!/PROGRESS.md
+!/LEARNING.md
+!/INTERVIEW.md
+!/LIMITATIONS.md
+!/.agents/skills/selenium-scraping/SKILL.md

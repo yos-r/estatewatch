@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8.3,<10"]
+browser = ["selenium==4.39.0"]
 
 [project.scripts]
 estatewatch = "estatewatch.cli:main"
