@@ -624,3 +624,36 @@ A manual startup probe set `PLAYWRIGHT_BROWSERS_PATH` to a nonexistent directory
 | Fixtures and tests | `apps/playground/{router,mubawab-fixture}.php`, `infrastructure/queue/{compose.test.yaml,fixtures.php,test_queue.py}`, `apps/php-worker/tests/schedule_playwright_fixture.php`, `apps/python-worker/tests/{unit/test_mubawab,integration/test_playwright}.py` |
 | Exercises | `apps/python-worker/exercises/{playwright_async,benchmark_playwright}.py` |
 | Documentation | `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md`, `docs/sources/mubawab.md`, `docs/learning/p1.4-playwright.md` |
+
+## P1.5 — Operations dashboard
+
+Start the development console and inspect the API locally.
+
+```sh
+make dashboard-up
+curl -fsS http://127.0.0.1:8088/api/health
+curl -fsS 'http://127.0.0.1:8088/api/overview?hours=24'
+make queues
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE" -Nse "SELECT COUNT(*), COUNT(DISTINCT source_code) FROM listings; SELECT status, COUNT(*) FROM scrape_runs GROUP BY status; SELECT state, COUNT(*) FROM scrape_job_state GROUP BY state"'
+```
+
+The readiness endpoint returned `{"status":"ready"}`. The API and development MySQL agreed on 116 listings across six sources. The 24-hour view showed 34 successful, three partial and two failed runs, with zero blocked. The job table recorded five succeeded, one partial and four dead-lettered jobs. RabbitMQ independently reported three main queue subscriptions, zero ready retry messages and five dead-letter messages. These are observed development values from 2026-12-30. The database can contain both public-source runs and fixture-mode attempt history.
+
+Use Sources to submit a bounded job after reviewing the configured execution environment. Job details show the publication and subsequent attempt. The production collection adapters were not invoked as part of dashboard verification. The read-only browser smoke test navigated all nine views, changed the time range, filtered the 26 stored Immoland records, moved to page two and opened a listing's canonical JSON and snapshots. The test blocked external image requests and observed no application exceptions.
+
+Run the isolated write-path checks and worker regressions.
+
+```sh
+npm ci --prefix apps/dashboard/web
+npm run build --prefix apps/dashboard/web
+make test
+ESTATEWATCH_QUEUE_TEST_PORT=15737 make test-dashboard
+ESTATEWATCH_QUEUE_TEST_PORT=15738 make test-queue
+ESTATEWATCH_QUEUE_TEST_PORT=15735 make test-scheduler test-job-recovery
+```
+
+- Baseline and regression `make test` both passed 39 offline PHP tests with 230 assertions, two PHP MySQL tests with 15 assertions, 144 offline Python tests and four Python MySQL tests.
+- The dashboard fixture test observed a manual publication with one ready PHP message and no consumers, then a successful job and ACK after starting the consumer. It exercised filtered and sorted pagination, both export formats, an exact `1200.375` to `1300.625` price transition, invalid schedule rejection, production-mode schedule preview and enable/disable, and an observed skip for pending work.
+- The same suite sent a fictional Python failure to the DLQ, required explicit fix verification and followed the linked replay through ACK. The original stayed terminal. A fixture secret marker added to run metrics was absent from both diagnostics responses. With the fixture broker stopped, its metrics were unavailable and the dashboard still returned the three stored fixture listings.
+- The queue and recovery suites verified routing, mandatory confirm behavior, deduplication, broker restart, crash recovery, source serialization and delayed retry. The scheduler suite created one UTC occurrence and retained one job ID across duplicate invocations.
+- A real dashboard probe through the existing local browser Squid route reached the playground in 16.3 ms. The protected Squid route returned HTTP 407 when the dashboard had no lab credentials. The check measures local routing.

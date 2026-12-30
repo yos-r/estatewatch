@@ -11,6 +11,7 @@ use EstateWatch\Queue\Delivery;
 use EstateWatch\Queue\Lifecycle;
 use EstateWatch\Queue\Operations;
 use EstateWatch\Queue\Policy;
+use EstateWatch\Queue\ScheduleSettings;
 use EstateWatch\Scrape;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\StreamHandler;
@@ -150,15 +151,21 @@ try {
         case 'recover-stale-jobs':
         case 'inspect-job':
         case 'replay-job':
-            $operations = new Operations(new Lifecycle(Database::connect(), new Policy($root), $logger),
+            $db = Database::connect();
+            $scheduleSettings = new ScheduleSettings($db);
+            $operations = new Operations(new Lifecycle($db, new Policy($root), $logger),
                 new Jobs($root, $sources), new Broker($root, $logger), $logger);
             $output = match ($command) {
-                'schedule-due', 'schedule-dry-run' => $operations->schedule($sources, new DateTimeImmutable('now'),
-                    $command === 'schedule-dry-run'),
+                'schedule-due', 'schedule-dry-run' => $operations->schedule(
+                    getenv('ESTATEWATCH_FIXTURES') === '1' ? $sources : $scheduleSettings->apply($sources),
+                    new DateTimeImmutable('now'), $command === 'schedule-dry-run'),
                 'recover-stale-jobs' => $operations->reconcile(),
                 'inspect-job' => $operations->inspect($argv[2] ?? ''),
                 'replay-job' => $operations->replay($argv[2] ?? '', ($argv[3] ?? '') === '--fix-verified'),
             };
+            if ($command === 'schedule-due') {
+                $scheduleSettings->observe($output);
+            }
             echo ListingContract::json($output), "\n";
             if (($output['dispatch_errors'] ?? 0) > 0 || ($output['invalid_schedules'] ?? 0) > 0
                 || ($command === 'replay-job' && !in_array($output['outcome'], ['confirmed_and_routed', 'already_confirmed'], true))) {

@@ -1,6 +1,6 @@
 # EstateWatch Engine
 
-A bounded real estate monitoring engine for Tunisian sources. Vinci, Century 21 and Tecnocasa run in PHP. Immoland and RE/MAX run in Python. All five use the same listing contract, normalization dictionaries and MySQL database. The registry tracks the readiness of all six target sites.
+A bounded real estate monitoring engine for Tunisian sources. Vinci, Century 21 and Tecnocasa run in PHP. Immoland, RE/MAX and Mubawab run in Python. All six use the same listing contract, normalization dictionaries and MySQL database. The registry tracks source readiness and collection scopes.
 
 ## Run locally
 
@@ -143,3 +143,36 @@ make playwright-benchmark
 ```
 
 The Python image includes Playwright 1.57.0 and its ARM64-compatible Chromium Headless Shell. The local browser, proxy and RabbitMQ tests run separately from `make test`. The queue test uses a disposable fixture project. In that project, `make scrape SOURCE=mubawab MAX_PAGES=2 MAX_LISTINGS=20`, `make publish SOURCE=mubawab` and `make logs SOURCE=mubawab` use the existing CLI paths. The exact live URL was used in a bounded manual run. Cron schedules Mubawab daily at 19:00 Europe/Paris through RabbitMQ, with caps of two result pages and ten unique listings. Use `make scrape SOURCE=mubawab MAX_PAGES=1 MAX_LISTINGS=3` for a manual run. The fixture defaults are two pages, 20 unique listings and at least one second between navigations. `PLAYWRIGHT_NAVIGATION_MS`, `PLAYWRIGHT_LOCATOR_MS` and `PLAYWRIGHT_FILTER_MEDIA` configure the browser. Load the existing P0.6 lab credentials before running the proxy target. [Access and fixture contract](docs/sources/mubawab.md) · [Playwright walkthrough](docs/learning/p1.4-playwright.md)
+
+## P1.5 — Operations dashboard
+
+```sh
+make dashboard-up
+```
+
+Open [EstateWatch Operations](http://127.0.0.1:8088) or the [OpenAPI schema](http://127.0.0.1:8088/api/openapi.json). The command starts the development MySQL and RabbitMQ services, applies the additive scheduling migration and builds the React and FastAPI service. Use `DASHBOARD_PORT=8090 make dashboard-up` if the default host port is occupied. `make dashboard-down` stops the dashboard service.
+
+The dashboard shows collection outcomes, all six source configurations, filtered listing exports and snapshots, job attempts, cron history, broker queues, local proxy checks, structured diagnostics and quality metrics. The global time range applies to run and job history. Inventory and queue totals are current readings. Listings has its own last-seen date filters.
+
+Manual jobs and replay use the existing confirmed RabbitMQ producer. The dashboard starts independently of consumers and cron. Start them with the existing commands when authorized to execute the configured source scopes.
+
+```sh
+ESTATEWATCH_QUEUE_LIVE=1 make workers-up
+ESTATEWATCH_QUEUE_LIVE=1 make scheduler-up
+```
+
+Source controls allow bounded values up to the registry caps. Schedule edits apply on the next cron tick and retain each registry timezone. The default scheduler and worker gates still apply. For local proxy checks, start the relevant lab services and supply the existing proxy credentials in the dashboard's environment. The proxy action uses the playground health route and reports local routing.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/health`, `GET /api/overview` | Readiness and operational totals |
+| `GET /api/sources`, `POST /api/sources/{code}/jobs` | Registry, recent runs and bounded publication |
+| `GET /api/listings`, `GET /api/listings/{id}` | Filtered inventory, normalized record and snapshot pages |
+| `GET /api/listings/export/csv`, `GET /api/listings/export/json` | Full filtered exports, independent of the current page |
+| `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/replay` | Job states, attempts and explicit replay |
+| `GET /api/scheduler`, `PUT /api/scheduler/{code}`, `PATCH /api/scheduler/{code}` | Cron configuration, observed ticks and schedule edits |
+| `GET /api/broker` | RabbitMQ queue state and the management console URL |
+| `GET /api/proxies`, `POST /api/proxies/{name}/probe` | Local route observations and targeted checks |
+| `GET /api/logs`, `GET /api/quality` | Persisted execution diagnostics and quality signals |
+
+`make test-dashboard` uses a disposable MySQL and RabbitMQ project with fictional fixtures and a dynamically assigned dashboard port. Its broker defaults to port 15673 and supports `ESTATEWATCH_QUEUE_TEST_PORT`. The dashboard and RabbitMQ management services are intended for loopback access. [Verification and startup details](DEMO.md#p15-operations-dashboard) · [Metric limits](LIMITATIONS.md#p15-operations-dashboard)

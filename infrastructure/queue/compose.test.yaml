@@ -43,3 +43,7 @@ services:
     environment:
       ESTATEWATCH_FIXTURES: "1"
       ESTATEWATCH_QUEUE_LIVE: "0"
+  dashboard:
+    environment:
+      ESTATEWATCH_FIXTURES: "1"
+      ESTATEWATCH_QUEUE_LIVE: "0"

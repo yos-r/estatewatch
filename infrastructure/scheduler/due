@@ -2,4 +2,5 @@
 set -euo pipefail
 source /run/estatewatch-scheduler.env
 cd /app/apps/php-worker
+export ESTATEWATCH_CRON_TICK=1
 exec /usr/local/bin/php bin/estatewatch schedule-due

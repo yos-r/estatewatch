@@ -38,7 +38,8 @@ switch ($path) {
             'id:900002,slug:"appartement-lent"}],total:2', file_get_contents('/fixtures/vinci/index.html'));
         return;
     case '/proprietes/appartement-exemple':
-        readfile('/fixtures/vinci/detail.html');
+        $detail = file_get_contents('/fixtures/vinci/detail.html');
+        echo $mode === 'vinci-price' ? str_replace('price_final:1200.375', 'price_final:1300.625', $detail) : $detail;
         return;
     case '/proprietes/appartement-lent':
         sleep(7);

@@ -32,3 +32,6 @@ apps/python-worker/build/
 !/docs/learning/p1.2-autonomous-execution.md
 
 !/docs/learning/p1.4-playwright.md
+
+apps/dashboard/web/node_modules/
+apps/dashboard/web/dist/

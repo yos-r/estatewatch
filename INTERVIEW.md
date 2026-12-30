@@ -143,3 +143,17 @@ Implement the unsolved WebDriver listing exercise and diagnose the stale-element
 2. A failed detail is followed by a successful one. Explain which rows and snapshots the repository writes and how the run reports a partial result.
 
 **Independent exercise.** Add the fictional disabled-pagination regression in the [walkthrough](docs/learning/p1.4-playwright.md). The walkthrough has fifteen answered questions and five debugging scenarios.
+
+## P1.5 — Operations dashboard
+
+1. **What does a confirmed publication establish?** RabbitMQ acknowledged the mandatory publish and the producer did not receive a routing return. Execution still needs a consumer, a claim and an attempt outcome.
+2. **Why can dead-letter message depth exceed the number of dead-lettered jobs?** The broker can hold delivery failures such as invalid commands outside the MySQL job registry. The dashboard reads each count from its own system.
+3. **How do you paginate a mutable listing table predictably?** Use an allowlisted sort expression and a unique ID as a tie-breaker. Fetch the count and rows in one read transaction. Offset pagination can still shift between requests if new rows arrive.
+4. **What makes a replay auditable?** The operator verifies the fix, the existing recovery command checks the confirmed terminal state, and a new job preserves the parent link and correlation ID.
+5. **Why calculate schedule previews with the existing cron evaluator?** It preserves accepted syntax, day-of-month and weekday matching, and timezone behavior across the scheduler and API. The configured slot can be skipped because of overlap or an operational outage.
+
+**Scenario 1.** An operator publishes two bounded jobs and sees the ready depth grow while execution stays at zero. Compare consumer subscriptions, persisted publication timestamps and the requested routing language to identify where delivery paused.
+
+**Scenario 2.** A source's validation failure rate is low while its rejection count rises. Compare the parsed denominator with the run's transport, parsing and schema indicators. Open affected attempts and inspect the classification and aggregate HTTP statuses.
+
+**Unsolved exercise.** Replace offset pagination for the last-seen listing sort with an opaque cursor over the UTC timestamp and listing ID. Handle equal timestamps and show how the UI can page backward without introducing duplicate rows.

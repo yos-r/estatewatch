@@ -108,3 +108,13 @@ Each run logged 810,405 decoded response bytes and no retries or collection erro
 - Four local Playwright browser tests and one Squid test passed. They cover delayed rendering, DOM replacement, context isolation, JSON traffic, media interception, proxy authentication and timeout cleanup. The benchmark recorded the current measurements against Selenium on the same dynamic page.
 - The disposable MySQL and RabbitMQ lab collected three unique records from five card occurrences. Replay added no snapshots, one price change added one snapshot, and a partial run kept all three listings active. The scheduler reused source overlap and occurrence checks. A browser timeout recovered through the existing retry queue and the final ACK followed Chromium cleanup.
 - [Source evidence](docs/sources/mubawab.md) · [Commands and results](DEMO.md#p14-playwright-fixture-lab) · [Interview questions and independent exercise](docs/learning/p1.4-playwright.md)
+
+## P1.5 — Operations dashboard
+
+**Status** Implemented and verified against the existing local Compose services and a disposable fixture project. Ready for review.
+
+- Added a loopback React and FastAPI console with overview, source controls, listing filters and exports, job history and replay, scheduler edits, broker queues, local proxy probes, diagnostics and quality drill-down.
+- Reused the existing PHP producer, recovery command, cron evaluator and queue topology. The additive migration stores source schedule overrides and cron observations. Both adapter pipelines, listing persistence and worker acknowledgement paths use their existing entry points.
+- Matched 116 inventory records across six sources and 39 completed scrape runs to MySQL. Matched three active subscriptions, zero retry messages and five dead-letter messages to RabbitMQ.
+- Verified bounded publication, ACK, server-side filtering and pagination, exact snapshot prices, schedule enable/disable and replay using fictional fixtures. Verified HTTP 407 reporting and a successful local proxy check against the playground.
+- Offline and MySQL regression totals matched baseline. Queue, scheduler and job recovery labs passed. No public-source collection was part of P1.5 verification. [Commands and measured results](DEMO.md#p15-operations-dashboard) · [Limitations](LIMITATIONS.md#p15-operations-dashboard)

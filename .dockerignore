@@ -8,3 +8,5 @@
 **/*.egg-info
 **/build
 var/browser
+**/node_modules
+apps/dashboard/web/dist

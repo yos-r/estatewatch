@@ -219,3 +219,14 @@ test-playwright-job:
 playwright-benchmark: browser-up
 	$(run) --no-deps -v ./apps/python-worker/exercises:/exercises:ro python \
 		sh -ec "python -m pip install --quiet --no-cache-dir '.[browser]' && python /exercises/benchmark_playwright.py"
+
+.PHONY: dashboard-up dashboard-down test-dashboard
+
+dashboard-up: broker-up migrate
+	docker compose up -d --build --wait dashboard
+
+dashboard-down:
+	docker compose stop dashboard
+
+test-dashboard:
+	python3 infrastructure/dashboard/test_dashboard.py

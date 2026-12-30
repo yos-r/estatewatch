@@ -59,3 +59,7 @@ Compare the app shell with the JSON listing POST, then trace `value[].content` t
 ## P1.4 — Synchronous Playwright
 
 Start with the delayed locator and context tests. Compare the detached ElementHandle with its re-resolving locator. Follow the selected JSON response through the request events, then compare transferred bytes after media interception. Trace a scheduled fixture run through the synchronous browser child, existing MySQL snapshot transaction and parent ACK. Run the independent async navigation example and explain what each await suspends. [Walkthrough and exercises](docs/learning/p1.4-playwright.md)
+
+## P1.5 — Reading operational state
+
+Trace a publication from the source form through the PHP producer, RabbitMQ ready depth, attempt claim and ACK. Compare the broker's instantaneous depths with the MySQL job lifecycle and run-level counters. Follow a listing from its newest record to historical snapshots and compare the decimal strings in the CSV and JSON exports. For scheduler debugging, compare the configured slot, cron heartbeat, recorded occurrence and linked job. The fixture lab runs this path without contacting public sites. [Operations demo](DEMO.md#p15-operations-dashboard)

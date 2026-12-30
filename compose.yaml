@@ -163,6 +163,35 @@ services:
       - ./apps/php-worker/src:/app/apps/php-worker/src:ro
       - ./shared:/app/shared:ro
       - ./infrastructure/scheduler:/scheduler:ro
+  dashboard:
+    profiles: [dashboard]
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+      additional_contexts:
+        estatewatch_php: service:php
+    environment:
+      <<: *worker-queue
+      DB_HOST: mysql
+      DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
+      RABBITMQ_MANAGEMENT_PORT: ${RABBITMQ_MANAGEMENT_PORT:-15672}
+      ESTATEWATCH_PROXY_USER: ${ESTATEWATCH_PROXY_USER:-}
+      ESTATEWATCH_PROXY_PASSWORD: ${ESTATEWATCH_PROXY_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8088}:8080"
+    volumes:
+      - ./apps/php-worker/bin:/app/apps/php-worker/bin:ro
+      - ./apps/php-worker/src:/app/apps/php-worker/src:ro
+      - ./shared:/app/shared:ro
+      - ./var/browser:/app/var/browser:ro
+    healthcheck:
+      test: ["CMD", "/opt/dashboard/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
+      interval: 4s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      mysql:
+        condition: service_healthy
   selenium:
     image: selenium/standalone-chromium:4.39.0-20251212
     profiles: [browser]
