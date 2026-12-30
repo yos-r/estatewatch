@@ -1,0 +1,78 @@
+<style>
+  :host {
+    --ink: #111513;
+    --panel: #171e18;
+    --line: #394638;
+    --muted: #b6c3b7;
+    --white: #edf1eb;
+    --accent: #c8f66b;
+    --mono: "SFMono-Regular", Consolas, monospace;
+    all: initial;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    pointer-events: none;
+    font: 18px/1.4 Inter, "Segoe UI", system-ui, sans-serif;
+  }
+  .caption {
+    position: absolute;
+    inset: auto auto 28px 244px;
+    box-sizing: border-box;
+    width: min(670px, calc(100vw - 300px));
+    padding: 17px 22px 19px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    box-shadow: 0 8px 35px #0006;
+    color: var(--white);
+  }
+  .caption.flash { animation: caption-in 260ms ease-out both; }
+  @keyframes caption-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .eyebrow { color: var(--accent); font: 12px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .module { margin: 5px 0 3px; font-size: 24px; font-weight: 670; line-height: 1.16; letter-spacing: -.025em; }
+  .summary { color: var(--muted); margin: 0; font-size: 16px; }
+  .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); transition: width 240ms; }
+  .pointer {
+    position: absolute;
+    top: 68px;
+    left: 240px;
+    width: 18px;
+    height: 18px;
+    margin: -9px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: #c8f63830;
+    box-shadow: 0 0 0 3px #121710ad;
+    transition: top 400ms cubic-bezier(.25,.75,.25,1), left 400ms cubic-bezier(.25,.75,.25,1);
+  }
+  .pointer.tap { animation: click 320ms ease-out; }
+  @keyframes click { 35% { transform: scale(1.65); background: #c8f67069; } }
+  .cover {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 80px;
+    color: var(--white);
+    background: #0e1510ec;
+    transition: opacity 320ms ease-in-out, visibility 320ms;
+  }
+  .cover.off { opacity: 0; visibility: hidden; }
+  .cover-card { width: min(900px, 88vw); padding: 54px 56px; border: 1px solid var(--line); border-top: 4px solid var(--accent); background: var(--panel); box-sizing: border-box; }
+  .cover h1 { margin: 12px 0 8px; font-size: 66px; line-height: 1.04; letter-spacing: -.055em; }
+  .cover p { margin: 0; color: var(--muted); font-size: 22px; max-width: 620px; }
+</style>
+<div class="pointer"></div>
+<div class="caption">
+  <div class="eyebrow"></div>
+  <div class="module"></div>
+  <p class="summary"></p>
+  <div class="progress"></div>
+</div>
+<div class="cover">
+  <div class="cover-card">
+    <div class="eyebrow">EstateWatch / P1.5</div>
+    <h1></h1>
+    <p></p>
+  </div>
+</div>

@@ -35,3 +35,5 @@ apps/python-worker/build/
 
 apps/dashboard/web/node_modules/
 apps/dashboard/web/dist/
+
+/var/dashboard-demo/
