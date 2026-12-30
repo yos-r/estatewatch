@@ -30,3 +30,14 @@
 - Terminal validation and unexpected failures use reject or NACK without requeue. With the current topology RabbitMQ discards those messages after settlement. Connection loss before settlement can redeliver. An outage can prevent the worker from recording a database row, leaving a structured failure log.
 - The blocking clients share an I/O thread with execution. Overlong callbacks can miss heartbeats. PHP polls for normal interrupts between deliveries, and Python closes on KeyboardInterrupt. Reconnection, delayed retries, dead-letter queues, cron and advanced shutdown remain P1.2 work.
 - RabbitMQ and MySQL each have one local node. The broker listeners and persistence were tested on ARM64 with a retained local volume. The restart test covers normal shutdown and startup. The management interface is loopback-only, and local credentials and plaintext AMQP are for the development deployment.
+
+
+## P1.2 limits
+
+- Verification used disposable RabbitMQ, MySQL and fictional HTTP sources. Live schedules are disabled. Verification issued requests only to local fixture origins. Cron evaluates the current UTC minute, so downtime does not catch up missed slots.
+- MySQL session ownership protects cooperating workers using one database instance. A hung session can delay recovery. Network operations from an old process may briefly outlive detected lock loss. The old session cannot continue persisting once it disconnects. There is no lease expiry, heartbeat-based database takeover or fencing at the external origins.
+- Listing writes commit one at a time. Recovery can reuse a durable run outcome or perform another bounded attempt when the process died before recording the run. A Retry-After already stored with the attempt survives interruption. If the worker dies between receiving the response and recording the delay, recovery lacks that response evidence.
+- RabbitMQ and MySQL can disagree during publication and settlement. Reconciliation can send duplicate copies. A retained classic-queue TTL can lose its best-effort DLX transfer, so reconciliation checks for overdue retries. Entire broker-volume loss or administrative removal can strand a confirmed main-queue job. A full append-only outbox, HA and a queue retention policy are outside the milestone.
+- Malformed messages without a parseable identifier are visible in the broker quarantine queue as a fingerprint and diagnostic. The failed-jobs CLI covers database-backed jobs. Operator attestation is required for manual replay because the CLI cannot generically prove that an external defect was fixed.
+- A child that overruns the drain deadline can be forcibly terminated. Its AMQP delivery remains recoverable. A remote browser session may then depend on Selenium's own session timeout. Worker reconnect uses a finite budget, after which a supervisor or operator can restart the service.
+- P1.5 owns the operational dashboard. The P1.2 CLI exposes lifecycle, failure and attempt details.

@@ -1,0 +1,5 @@
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+TZ=UTC
+MAILTO=""
+* * * * * root /bin/bash /scheduler/due >/proc/1/fd/1 2>/proc/1/fd/2

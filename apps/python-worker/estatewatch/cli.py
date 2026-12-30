@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import argparse
 import logging
 import os
@@ -17,6 +18,7 @@ from estatewatch.http import FetchError, HttpClient
 from estatewatch.quality import Quality
 from estatewatch.reliability import BLOCKED, HALT, proxy_environment
 from estatewatch.httpx_client import HttpxClient, JsonResponseError
+from estatewatch.lifecycle import db_category
 from estatewatch.logging import setup_logging
 from estatewatch.normalization import Terms
 from estatewatch.persistence import PersistenceError, Repository, connect
@@ -33,7 +35,7 @@ _PARSE_ERRORS = (ImmolandParseError, RemaxParseError, JsonResponseError)
 # collect function that takes a source, repository, http client, logger, pages, and limit as arguments and returns an integer status code
 def collect_result(
     source: Source, repository: Repository, http: HttpClient | HttpxClient, logger: logging.Logger,
-    pages: int, limit: int, job_context: dict | None = None,
+    pages: int, limit: int, job_context: dict | None = None, retry_after=None,
 ) -> dict:
     contract, terms = ListingContract(), Terms()
     if source.code == "remax":
@@ -65,7 +67,7 @@ def collect_result(
     failure_category = None
     policy = getattr(http, "policy", None)
     if policy is not None:
-        policy.observe(context, logger)
+        policy.observe(context, logger, retry_after)
     log(logging.INFO, "collection_started", max_pages=pages, max_listings=limit)
     try:
         # give the wrapper to Adapter (Remax or Immoland) to discover the listings, then for each listing, parse it with the parser and map it to a record, validate it, and save it to the repository
@@ -121,7 +123,7 @@ def collect_result(
             had_inventory = repository.has_inventory(source.code)
         except PersistenceError as failure:
             counts["errors"] += 1
-            failure_category = "database_failure"
+            failure_category = db_category(failure.code)
             log(logging.ERROR, "collection_interrupted", category=failure_category, reason=safe_reason(failure))
     quality_metrics = quality.metrics(counts, had_inventory=had_inventory)
     if quality_metrics["quality_warnings"]:
@@ -155,7 +157,7 @@ def classify_failure(failure):
     if isinstance(failure, FetchError):
         return failure.category
     if isinstance(failure, PersistenceError):
-        return "database_failure"
+        return db_category(failure.code)
     if isinstance(failure, JsonResponseError):
         return "unexpected_content_type" if str(failure) == "unexpected_json_content_type" else "invalid_json"
     if isinstance(failure, (ContractError, ValidationError)):
@@ -171,7 +173,7 @@ def safe_reason(failure):
 
 
 def execute(
-    source: Source, logger: logging.Logger, pages: int, limit: int, job_context: dict | None = None,
+    source: Source, logger: logging.Logger, pages: int, limit: int, job_context: dict | None = None, database=None, retry_after=None,
 ) -> dict:
     if source.code not in _PYTHON_SOURCES or source.worker_language != "python":
         raise ValueError("source_has_no_enabled_python_adapter")
@@ -194,9 +196,9 @@ def execute(
         raise ValueError("missing_source_host")
     proxy, proxy_id = proxy_environment()
     ca_bundle = os.getenv("ESTATEWATCH_CA_BUNDLE") or None
-    with connect() as database: # we connect to the database and create a repository for storing the scraped data
+    with (connect() if database is None else nullcontext(database)) as database: # we connect to the database and create a repository for storing the scraped data
         repository = Repository(database)
-        with repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
+        with repository.collection_lock(f"source:{source.code}"), repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
             if source.code == "remax":
                 timeout = httpx.Timeout(
                     connect=source.connect_timeout, read=source.read_timeout,
@@ -209,13 +211,13 @@ def execute(
                     limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
                 ) as client: #construct the httpx client with appropriate headers/ limits/ user agent
                     http = HttpxClient(client, delay=delay / 1000, retry=source.retry, proxy_id=proxy_id)
-                    return collect_result(source, repository, http, logger, pages, limit, job_context)
+                    return collect_result(source, repository, http, logger, pages, limit, job_context, retry_after)
             with requests.Session() as session:
                 http = HttpClient(
                     session, user_agent, timeout=(source.connect_timeout, source.read_timeout),
                     delay=delay / 1000, retry=source.retry, proxy=proxy, proxy_id=proxy_id, ca_bundle=ca_bundle,
                 ) # construct the http client with appropriate headers/ limits/ user agent and timeout and delay settings and retry policy and then call the collect function to start the scraping process
-                return collect_result(source, repository, http, logger, pages, limit, job_context)
+                return collect_result(source, repository, http, logger, pages, limit, job_context, retry_after)
 
 
 # MAIN that creates the client based on the base url, sets timeouts, headers, and limits, and then calls the collect function to start the scraping process
@@ -225,12 +227,22 @@ def main(argv: list[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", required=True) # we add subparsers for different commands
     subparsers.add_parser("scrape").add_argument("source") 
     subparsers.add_parser("consume")
+    subparsers.add_parser("work-delivery")
     args = parser.parse_args(argv)
     logger = setup_logging() # we set up logging for the application
     try:
         if args.command == "consume":
             from estatewatch.queue import consume
-            return consume(logger, lambda source, pages, limit, context: execute(source, logger, pages, limit, context))
+            return consume(logger)
+        if args.command == "work-delivery":
+            import json
+            import sys
+            from estatewatch.queue import work_delivery
+            payload = json.loads(sys.stdin.buffer.read(12000))
+            result = work_delivery(payload, logger, lambda source, pages, limit, context, db, retry_after:
+                                   execute(source, logger, pages, limit, context, db, retry_after))
+            print(json.dumps(result))
+            return 0
         source = load_source(args.source) # figure out the source from the command line argument
         if (
             source.code not in _PYTHON_SOURCES or not source.enabled or source.worker_language != "python"

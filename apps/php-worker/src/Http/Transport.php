@@ -26,6 +26,7 @@ final class Transport
     private readonly float $deadline;
     private ?LoggerInterface $logger = null;
     private array $context = [];
+    private ?Closure $onRetryAfter = null;
 
     public function __construct(
         private readonly ClientInterface $client,
@@ -44,10 +45,11 @@ final class Transport
         $this->deadline = ($this->clock)() + ($source['retry']['max_elapsed_seconds'] ?? 300);
     }
 
-    public function observe(LoggerInterface $logger, array $context): void
+    public function observe(LoggerInterface $logger, array $context, ?Closure $onRetryAfter = null): void
     {
         $this->logger = $logger;
         $this->context = $context;
+        $this->onRetryAfter = $onRetryAfter;
     }
 
     public function html(string $url): string
@@ -117,6 +119,12 @@ final class Transport
                 if ($category === 'rate_limit') {
                     $retryAfter ??= 1.0;
                 }
+            }
+            if ($retryAfter !== null) {
+                if ($this->onRetryAfter !== null && $retryAfter > 0 && in_array($failure?->category, self::TRANSIENT, true)) {
+                    ($this->onRetryAfter)($retryAfter);
+                }
+                $this->metrics['retry_after_seconds'] = max($this->metrics['retry_after_seconds'] ?? 0, $retryAfter);
             }
             $earliest = $finished + max(($this->source['request_delay_ms'] ?? 0) / 1000, $retryAfter ?? 0);
             $this->nextRequest[$host] = $earliest;

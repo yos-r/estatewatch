@@ -113,3 +113,18 @@ Implement the unsolved WebDriver listing exercise and diagnose the stale-element
 **Scenario 2.** The publisher gets an ACK and a mandatory return. Trace both protocol responses and explain what the producer should report. Then describe how the investigation differs when the command was routed but the worker is absent.
 
 **Unsolved exercise.** Build a Python producer and consumer for fictional property-processing work. Handle a duplicate after committing the result and before ACK, then diagnose an independently misconfigured route or unreachable broker. [Full interview set and exercise](docs/learning/p1.1-message-queues.md)
+
+
+## P1.2 — Autonomous execution and recovery
+
+1. **How does cron avoid duplicate job creation?** A unique source-plus-UTC-minute key and the source mutex serialize occurrence registration.
+2. **What happens if MySQL commits a run before the worker crashes?** Recovery finds its persisted run ID and finalizes the existing outcome before settling a redelivery.
+3. **Why does the retry scheduler store an eligibility time?** It enforces the delay after restarts and handles Retry-After values longer than the TTL tiers.
+4. **What can happen after a broker confirm and before the database marker is written?** Reconciliation can publish another copy. Only one claim for that attempt can run.
+5. **Why process jobs outside the consumer's AMQP loop?** The connection owner can service heartbeats and safely settle its original delivery tag while the child is busy.
+
+**Scenario 1.** A competing source job remains Unacked for eight seconds while another worker finishes. Explain how you would verify mutual exclusion, distinguish it from a heartbeat timeout and identify the eventual owner.
+
+**Scenario 2.** The database says a retry is due and there is no ready message. Which records tell you whether the TTL transfer was lost, the source is still active or the first publisher never recorded a confirm?
+
+**Independent work.** Implement the cron/Bash producer wrapper and deterministic retry classifier. Analyze the fictional job table and the unsolved redelivery debugging case. [Fifteen answered questions, five scenarios and exercises](docs/learning/p1.2-autonomous-execution.md)

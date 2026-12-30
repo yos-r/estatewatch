@@ -46,3 +46,12 @@ Compare the app shell with the JSON listing POST, then trace `value[].content` t
 - Use the fixture lab to observe one ready job behind one unacknowledged job. Compare queue waiting time, execution duration and end-to-end latency.
 - Trace a kill after a MySQL listing commit. Check redelivery, persisted run identity and the unchanged snapshot count.
 - Practice reading the RabbitMQ management interface and diagnosing routing, connectivity and queue growth. [Walkthrough, 15 answered questions, five scenarios and unsolved exercises](docs/learning/p1.1-message-queues.md)
+
+
+## P1.2 — Autonomous execution and recovery
+
+- Follow a UTC slot through cron, the occurrence key, a confirmed publish, the MySQL claim and final ACK.
+- Trace an interrupted execution by job UUID and run token. Compare recovery before any run committed with recovery after a final run exists.
+- Inspect a TTL retry and an explicit terminal dead-letter publication. Compare request-level retry counts with the new attempt number and trace the Retry-After eligibility time.
+- Compare the PHP and Python connection owners. Stop a worker during a fixture run, and locate the run completion, acknowledgement and shutdown events.
+- Solve the independent Bash, retry-policy and crash-recovery exercises before discussing the debugging exercise. [P1.2 learning guide](docs/learning/p1.2-autonomous-execution.md)

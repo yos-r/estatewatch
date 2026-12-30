@@ -32,9 +32,18 @@ x-worker-queue: &worker-queue
   RABBITMQ_USER: ${RABBITMQ_USER:-estatewatch}
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-estatewatch-queue-local}
   RABBITMQ_VHOST: ${RABBITMQ_VHOST:-estatewatch}
-  RABBITMQ_HEARTBEAT: ${RABBITMQ_HEARTBEAT:-900}
+  RABBITMQ_HEARTBEAT: ${RABBITMQ_HEARTBEAT:-30}
   ESTATEWATCH_QUEUE_LIVE: ${ESTATEWATCH_QUEUE_LIVE:-0}
   ESTATEWATCH_FIXTURES: ${ESTATEWATCH_FIXTURES:-0}
+  ESTATEWATCH_RETRY_MS: ${ESTATEWATCH_RETRY_MS:-}
+  ESTATEWATCH_SHUTDOWN_SECONDS: ${ESTATEWATCH_SHUTDOWN_SECONDS:-45}
+  ESTATEWATCH_BROKER_RECONNECTS: ${ESTATEWATCH_BROKER_RECONNECTS:-8}
+
+x-php-service: &php-service
+  build:
+    context: .
+    dockerfile: infrastructure/docker/php.Dockerfile
+  image: estatewatch-php:local
 
 services:
   rabbitmq:
@@ -45,7 +54,7 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-estatewatch}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-estatewatch-queue-local}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-estatewatch}
-      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit heartbeat ${RABBITMQ_HEARTBEAT:-900}"
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit heartbeat ${RABBITMQ_HEARTBEAT:-30}"
     ports:
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
@@ -71,7 +80,7 @@ services:
       interval: 3s
       timeout: 4s
       retries: 30
-  python:
+  python: &python
     build:
       context: .
       dockerfile: apps/python-worker/Dockerfile
@@ -90,10 +99,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-  php:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/php.Dockerfile
+  php: &php
+    <<: *php-service
     environment:
       <<: [*worker-proxy, *worker-queue]
       DB_HOST: mysql
@@ -124,6 +131,34 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+  php-consumer:
+    <<: *php
+    profiles: [queue-workers]
+    init: true
+    command: ["php", "bin/estatewatch", "consume"]
+    stop_grace_period: ${ESTATEWATCH_STOP_GRACE_PERIOD:-55s}
+  python-consumer:
+    <<: *python
+    profiles: [queue-workers]
+    init: true
+    command: ["python", "-m", "estatewatch", "consume"]
+    stop_grace_period: ${ESTATEWATCH_STOP_GRACE_PERIOD:-55s}
+  scheduler:
+    <<: *php
+    profiles: [scheduler]
+    init: true
+    entrypoint: ["/bin/bash", "/scheduler/start"]
+    command: []
+    environment:
+      <<: *worker-queue
+      DB_HOST: mysql
+      DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
+      TZ: UTC
+    volumes:
+      - ./apps/php-worker/bin:/app/apps/php-worker/bin:ro
+      - ./apps/php-worker/src:/app/apps/php-worker/src:ro
+      - ./shared:/app/shared:ro
+      - ./infrastructure/scheduler:/scheduler:ro
   selenium:
     image: selenium/standalone-chromium:4.39.0-20251212
     profiles: [browser]

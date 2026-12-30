@@ -128,14 +128,16 @@ class RequestPolicy:
         self.error_categories = Counter()
         self.context = {}
         self.logger = None
+        self.on_retry_after = None
         self.proxy_id = proxy_id
 
-    def observe(self, context, logger):
+    def observe(self, context, logger, on_retry_after=None):
         self.context, self.logger = context, logger
+        self.on_retry_after = on_retry_after
 
     def metrics(self):
         keys = ("requests", "retries", "successful_requests", "failed_requests", "decoded_bytes",
-                "request_ms", "max_request_ms", "timeouts", "proxy_failures", "proxy_authentication_failures")
+                "request_ms", "max_request_ms", "timeouts", "proxy_failures", "proxy_authentication_failures", "retry_after_seconds")
         return {**{key: self.counts[key] for key in keys}, "statuses": dict(self.statuses),
                 "error_categories": dict(self.error_categories)}
 
@@ -172,6 +174,9 @@ class RequestPolicy:
             retry_after = retry_after_seconds(header, self.wall()) if header else None
             if failure and failure.category == "rate_limit" and retry_after is None:
                 retry_after = 1.0
+            if retry_after and failure and failure.category in TRANSIENT and self.on_retry_after:
+                self.on_retry_after(retry_after)
+            self.counts["retry_after_seconds"] = max(self.counts["retry_after_seconds"], retry_after or 0)
             earliest = finished + max(self.delay, retry_after or 0)
             self.next_request[host] = earliest
             if failure is None:

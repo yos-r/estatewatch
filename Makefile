@@ -1,6 +1,6 @@
 .PHONY: up down migrate sources scrape listings runs logs test test-php test-db test-python test-python-db browser-up browser-health browser-down test-browser browser-python browser-benchmark browser-exercise browser-stale browser-stale-reproduce
 
-export SOURCE MAX_PAGES MAX_LISTINGS
+export SOURCE MAX_PAGES MAX_LISTINGS JOB_ID
 
 run = docker compose run --rm -T
 worker = $(run) php
@@ -31,7 +31,7 @@ listings:
 	$(worker) $(cli) listings
 
 runs:
-	$(worker) $(cli) runs
+	$(worker) $(cli) runs "$$SOURCE"
 
 logs:
 	$(worker) $(cli) runs "$(SOURCE)"
@@ -157,7 +157,48 @@ queues:
 	docker compose exec -T rabbitmq sh -ec 'rabbitmqctl list_queues -p "$$RABBITMQ_DEFAULT_VHOST" name messages_ready messages_unacknowledged consumers'
 
 jobs:
-	$(worker) $(cli) jobs
+	$(worker) $(cli) jobs "$$SOURCE"
 
 test-queue:
 	python3 infrastructure/queue/test_queue.py
+
+.PHONY: scheduler-up scheduler-down scheduler-status schedule-due schedule-dry-run workers-up workers-down failed-jobs inspect-job replay-job recover-stale-jobs test-scheduler test-job-recovery
+
+scheduler-up: broker-up migrate
+	docker compose up -d scheduler
+
+scheduler-down:
+	docker compose stop scheduler
+
+scheduler-status:
+	docker compose ps scheduler
+
+schedule-due:
+	$(worker) $(cli) schedule-due
+
+schedule-dry-run:
+	$(worker) $(cli) schedule-dry-run
+
+workers-up: broker-up migrate
+	docker compose up -d php-consumer python-consumer
+
+workers-down:
+	docker compose stop php-consumer python-consumer
+
+failed-jobs:
+	$(worker) $(cli) failed-jobs "$(SOURCE)"
+
+inspect-job:
+	$(worker) $(cli) inspect-job "$$JOB_ID"
+
+replay-job:
+	$(worker) $(cli) replay-job "$$JOB_ID" $(if $(filter 1,$(FIX_VERIFIED)),--fix-verified)
+
+recover-stale-jobs:
+	$(worker) $(cli) recover-stale-jobs
+
+test-scheduler:
+	python3 infrastructure/queue/test_queue.py scheduler
+
+test-job-recovery:
+	python3 infrastructure/queue/test_queue.py recovery

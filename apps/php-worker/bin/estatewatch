@@ -7,6 +7,10 @@ use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Persistence\Database;
 use EstateWatch\Queue\Broker;
 use EstateWatch\Queue\Jobs;
+use EstateWatch\Queue\Delivery;
+use EstateWatch\Queue\Lifecycle;
+use EstateWatch\Queue\Operations;
+use EstateWatch\Queue\Policy;
 use EstateWatch\Scrape;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\StreamHandler;
@@ -34,7 +38,9 @@ try {
         case 'migrate':
             $db = Database::connect();
             foreach (glob($root . '/database/migrations/*.sql') as $migration) {
-                foreach (explode(';', file_get_contents($migration)) as $sql) {
+                $sections = explode("\n-- procedure\n", file_get_contents($migration));
+                $statements = [...explode(';', array_shift($sections)), ...$sections];
+                foreach ($statements as $sql) {
                     if (trim($sql) !== '') {
                         $db->exec($sql);
                     }
@@ -105,18 +111,58 @@ try {
             $job = $jobs->create($source, Scrape::limit('MAX_PAGES', $source['max_pages']),
                 Scrape::limit('MAX_LISTINGS', $source['max_listings']));
             $broker = new Broker($root, $logger);
-            echo ListingContract::json($broker->publish($jobs, $job)), "\n";
-            break;
+            $store = new Lifecycle(Database::connect(), new Policy($root), $logger);
+            $store->register($job, publish: true);
+            $receipt = $store->dispatch($job->job_id, $broker, lockTimeout: 2);
+            echo ListingContract::json($receipt), "\n";
+            exit(in_array($receipt['outcome'], ['confirmed_and_routed', 'already_confirmed'], true) ? 0 : 1);
         case 'consume':
-            $broker = new Broker($root, $logger);
-            $broker->consume(new Jobs($root, $sources), static fn(array $source, int $pages, int $listings, array $context): array =>
-                Scrape::execute($root, $source, $pages, $listings, $logger, $context));
+            (new Broker($root, $logger))->consume(__FILE__);
+            break;
+        case 'work-delivery':
+            if (getenv('ESTATEWATCH_FIXTURES') !== '1' && getenv('ESTATEWATCH_QUEUE_LIVE') !== '1') {
+                throw new InvalidArgumentException('queue_execution_disabled');
+            }
+            $input = json_decode(stream_get_contents(STDIN, 12000), true, flags: JSON_THROW_ON_ERROR);
+            echo ListingContract::json(Delivery::run($root, new Jobs($root, $sources), $logger, $input)), "\n";
             break;
         case 'jobs':
+        case 'failed-jobs':
             $db = Database::connect();
-            foreach ($db->query('SELECT id, source_code, correlation_id, worker_language, requested_at, first_consumed_at
-                                 FROM scrape_jobs ORDER BY first_consumed_at DESC LIMIT 20') as $row) {
+            $filter = $argv[2] ?? '';
+            if ($filter !== '' && !isset($sources[$filter])) {
+                throw new InvalidArgumentException('unknown_source');
+            }
+            $statement = $db->prepare("SELECT j.id, j.source_code, j.correlation_id, j.worker_language, j.requested_at,
+                s.state, s.attempt, s.max_attempts, s.category, s.scheduled_at, s.published_at, s.consumed_at, s.started_at,
+                s.finished_at, s.next_at, s.dispatch, s.parent_job_id,
+                (SELECT MAX(r.finished_at) FROM scrape_runs r WHERE r.source_code = j.source_code AND r.status = 'success') AS last_success
+                FROM scrape_jobs j LEFT JOIN scrape_job_state s ON s.job_id = j.id WHERE 1=1"
+                . ($command === 'failed-jobs' ? " AND s.state = 'dead_lettered'" : '')
+                . ($filter === '' ? '' : ' AND j.source_code = ?') . ' ORDER BY j.requested_at DESC LIMIT 50');
+            $statement->execute($filter === '' ? [] : [$filter]);
+            foreach ($statement as $row) {
                 echo ListingContract::json($row), "\n";
+            }
+            break;
+        case 'schedule-due':
+        case 'schedule-dry-run':
+        case 'recover-stale-jobs':
+        case 'inspect-job':
+        case 'replay-job':
+            $operations = new Operations(new Lifecycle(Database::connect(), new Policy($root), $logger),
+                new Jobs($root, $sources), new Broker($root, $logger), $logger);
+            $output = match ($command) {
+                'schedule-due', 'schedule-dry-run' => $operations->schedule($sources, new DateTimeImmutable('now'),
+                    $command === 'schedule-dry-run'),
+                'recover-stale-jobs' => $operations->reconcile(),
+                'inspect-job' => $operations->inspect($argv[2] ?? ''),
+                'replay-job' => $operations->replay($argv[2] ?? '', ($argv[3] ?? '') === '--fix-verified'),
+            };
+            echo ListingContract::json($output), "\n";
+            if (($output['dispatch_errors'] ?? 0) > 0 || ($output['invalid_schedules'] ?? 0) > 0
+                || ($command === 'replay-job' && !in_array($output['outcome'], ['confirmed_and_routed', 'already_confirmed'], true))) {
+                exit(1);
             }
             break;
         default:

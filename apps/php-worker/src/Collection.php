@@ -11,6 +11,7 @@ use EstateWatch\Http\Transport;
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Normalization\Quality;
 use EstateWatch\Persistence\ListingRepository;
+use EstateWatch\Queue\Policy;
 use EstateWatch\Sources\ListingAdapter;
 use EstateWatch\Sources\ListingMapper;
 use DomainException;
@@ -40,22 +41,31 @@ final class Collection
         return $this->runWithMetrics($source, $pages, $limit)['status'] === 'success' ? 0 : 1;
     }
 
-    public function runWithMetrics(array $source, int $pages, int $limit, array $jobContext = []): array
+    public function runWithMetrics(array $source, int $pages, int $limit, array $jobContext = [], ?\Closure $retryAfter = null): array
     {
         $lock = $this->database->prepare('SELECT GET_LOCK(?, 0)');
         $name = 'estatewatch:' . parse_url($source['base_url'], PHP_URL_HOST);
-        $lock->execute([$name]);
+        $sourceLock = 'estatewatch:source:' . $source['code'];
+        $lock->execute([$sourceLock]);
         if ((int) $lock->fetchColumn() !== 1) {
-            throw new \RuntimeException('A collection is already running for this host');
+            throw new \RuntimeException('A collection is already running for this source');
         }
         try {
-            return $this->runLocked($source, $pages, $limit, $jobContext);
+            $lock->execute([$name]);
+            if ((int) $lock->fetchColumn() !== 1) {
+                throw new \RuntimeException('A collection is already running for this host');
+            }
+            try {
+                return $this->runLocked($source, $pages, $limit, $jobContext, $retryAfter);
+            } finally {
+                $this->database->prepare('SELECT RELEASE_LOCK(?)')->execute([$name]);
+            }
         } finally {
-            $this->database->prepare('SELECT RELEASE_LOCK(?)')->execute([$name]);
+            $this->database->prepare('SELECT RELEASE_LOCK(?)')->execute([$sourceLock]);
         }
     }
 
-    private function runLocked(array $source, int $pages, int $limit, array $jobContext): array
+    private function runLocked(array $source, int $pages, int $limit, array $jobContext, ?\Closure $retryAfter): array
     {
         $run = $jobContext['run_id'] ?? bin2hex(random_bytes(16));
         $context = $jobContext + ['source' => $source['code'], 'run_id' => $run, 'correlation_id' => $run,
@@ -65,7 +75,7 @@ final class Collection
         $this->log->info('collection_started', $context + ['max_pages' => $pages, 'max_listings' => $limit]);
         $repository = new ListingRepository($this->database);
         $quality = new Quality($source['quality'] ?? []);
-        $this->http?->observe($this->log, $context);
+        $this->http?->observe($this->log, $context, $retryAfter);
         $this->browser?->setDeadline(hrtime(true) / 1e9 + ($source['retry']['max_elapsed_seconds'] ?? 300));
         $counts = array_fill_keys(['discovered', 'parsed', 'validated', 'inserted', 'updated', 'unchanged', 'duplicates', 'errors', 'validation_failures', 'rejected'], 0);
         $seen = [];
@@ -131,7 +141,7 @@ final class Collection
                 : ($failure instanceof FetchFailure && in_array($failure->category, self::BLOCKED, true));
             $failureCategory = match (true) {
                 $failure instanceof BrowserException, $failure instanceof FetchFailure => $failure->category,
-                $failure instanceof PDOException => 'database_failure',
+                $failure instanceof PDOException => Policy::databaseFailure((int) ($failure->errorInfo[1] ?? 0)),
                 $failure instanceof JsonException => 'invalid_json',
                 $failure instanceof UnexpectedValueException => 'parsing_failure',
                 default => 'unexpected_failure',

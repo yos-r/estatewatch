@@ -3,6 +3,25 @@
 declare(strict_types=1);
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$mode = is_file('/tmp/fixture-mode') ? trim(file_get_contents('/tmp/fixture-mode')) : '';
+if (in_array($path, ['/proprietes', '/recherche'], true)) {
+    if (in_array($mode, ['retry', 'defer'], true)) {
+        http_response_code($mode === 'defer' ? 429 : 503);
+        if ($mode === 'defer') {
+            header('Retry-After: 8');
+        }
+        echo 'fixture transient failure';
+        return;
+    }
+    if ($mode === 'permanent') {
+        echo '<html><body>Fixture changed layout</body></html>';
+        return;
+    }
+    if ($mode === 'blocked') {
+        http_response_code(403);
+        return;
+    }
+}
 switch ($path) {
     case '/health':
         echo 'ok';

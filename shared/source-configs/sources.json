@@ -21,8 +21,11 @@
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
-      "cron": null
+      "enabled": true,
+      "cron": "0 5,11,17,23 * * *",
+      "max_pages": 1,
+      "max_listings": 5,
+      "fixture_cron": "* * * * *"
     }
   },
   {
@@ -47,8 +50,10 @@
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
-      "cron": null
+      "enabled": true,
+      "cron": "0 5,11,17,23 * * *",
+      "max_pages": 1,
+      "max_listings": 5
     }
   },
   {
@@ -73,8 +78,10 @@
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
-      "cron": null
+      "enabled": true,
+      "cron": "0 5,17 * * *",
+      "max_pages": 1,
+      "max_listings": 5
     }
   },
   {
@@ -100,7 +107,9 @@
     "proxy_profile": null,
     "schedule": {
       "enabled": true,
-      "cron": null
+      "cron": "0 5,11,17,23 * * *",
+      "max_pages": 1,
+      "max_listings": 5
     }
   },
   {
@@ -125,8 +134,10 @@
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
-      "cron": null
+      "enabled": true,
+      "cron": "0 17 * * *",
+      "max_pages": 1,
+      "max_listings": 5
     }
   },
   {

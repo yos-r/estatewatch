@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+# cron starts jobs with a small environment. Store only the settings the producer needs.
+umask 077
+: > /run/estatewatch-scheduler.env
+for name in DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD RABBITMQ_HOST RABBITMQ_PORT \
+    RABBITMQ_USER RABBITMQ_PASSWORD RABBITMQ_VHOST RABBITMQ_HEARTBEAT \
+    ESTATEWATCH_FIXTURES ESTATEWATCH_QUEUE_LIVE ESTATEWATCH_RETRY_MS; do
+    if [[ ${!name+x} == x ]]; then
+        printf 'export %s=%q\n' "$name" "${!name}" >> /run/estatewatch-scheduler.env
+    fi
+done
+install -m 0644 /scheduler/estatewatch.cron /etc/cron.d/estatewatch
+exec /usr/sbin/cron -f

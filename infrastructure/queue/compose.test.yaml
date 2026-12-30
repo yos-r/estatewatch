@@ -1,7 +1,7 @@
 services:
   rabbitmq:
     environment:
-      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit heartbeat 900 collect_statistics_interval 1000"
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit heartbeat 4 collect_statistics_interval 1000"
   queue-fixtures:
     image: php:8.3-cli
     command: ["php", "-S", "0.0.0.0:8000", "/lab/fixtures.php"]
@@ -30,3 +30,15 @@ services:
       ESTATEWATCH_QUEUE_LIVE: "0"
       ESTATEWATCH_PROXY_URL: ""
       HTTP_REQUEST_DELAY_MS: ""
+  php-consumer:
+    environment:
+      ESTATEWATCH_FIXTURES: "1"
+      ESTATEWATCH_QUEUE_LIVE: "0"
+  python-consumer:
+    environment:
+      ESTATEWATCH_FIXTURES: "1"
+      ESTATEWATCH_QUEUE_LIVE: "0"
+  scheduler:
+    environment:
+      ESTATEWATCH_FIXTURES: "1"
+      ESTATEWATCH_QUEUE_LIVE: "0"

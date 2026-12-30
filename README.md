@@ -98,6 +98,36 @@ The fixture suite starts a disposable broker and database, publishes real comman
 | ESTATEWATCH_QUEUE_LIVE=1 make worker-python | Run the Python queue worker in a separate foreground Compose process |
 | make scrape SOURCE=immoland MAX_PAGES=1 MAX_LISTINGS=2 | Execute directly and wait for collection, independently of RabbitMQ |
 | make queues | Inspect ready, unacknowledged and consumer counts |
-| make jobs / make runs | List consumed job identities and persisted run outcomes |
+| make jobs / make runs | List persisted job state and scrape run outcomes |
 
 Review source access conditions before enabling live workers. PHP handles Vinci, Century 21 and Tecnocasa. Start Selenium first for live Tecnocasa. Python handles Immoland and RE/MAX. Press Ctrl+C to stop a foreground worker. [Controlled reproduction](DEMO.md#p11-rabbitmq-queue-lab) · [Queue walkthrough and exercise](docs/learning/p1.1-message-queues.md)
+
+
+## P1.2 — Autonomous execution
+
+```sh
+make up
+make migrate
+make test-queue
+make test-scheduler
+make test-job-recovery
+```
+
+The tests start isolated Compose projects with fictional HTTP sources. Scheduler and consumer services are separate. For reviewed live operation, enable the relevant source schedule in the registry and start services with `ESTATEWATCH_QUEUE_LIVE=1`. The supplied registry disables every live schedule. All schedules use UTC. Cron considers the current slot and skips missed slots.
+
+```sh
+ESTATEWATCH_QUEUE_LIVE=1 make workers-up
+ESTATEWATCH_QUEUE_LIVE=1 make scheduler-up
+make scheduler-status
+make schedule-dry-run
+make queues
+make jobs SOURCE=vinci
+make runs SOURCE=vinci
+make failed-jobs SOURCE=vinci
+make inspect-job JOB_ID="$JOB_ID"
+make recover-stale-jobs
+make scheduler-down
+make workers-down
+```
+
+Run `ESTATEWATCH_QUEUE_LIVE=1 make schedule-due` to produce the current slot outside cron. After verifying a failed job's fix, use `make replay-job JOB_ID=<uuid> FIX_VERIFIED=1`. Replay creates a new job linked to the original. The workers retain the existing direct scrape path, enforce one active run per source and use up to three delayed retries. Retry tiers, heartbeat settings and drain time are configurable in [.env.example](.env.example). [Fixture runs and reproduction](DEMO.md#p12-autonomous-execution-fixture-lab) · [Architecture, operations, and exercises](docs/learning/p1.2-autonomous-execution.md)

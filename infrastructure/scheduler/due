@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+source /run/estatewatch-scheduler.env
+cd /app/apps/php-worker
+exec /usr/local/bin/php bin/estatewatch schedule-due

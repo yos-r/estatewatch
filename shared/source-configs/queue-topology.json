@@ -1,7 +1,34 @@
 {
   "exchange": "estatewatch.jobs",
   "queues": {
-    "php": {"name": "estatewatch.scrape.php", "routing_key": "scrape.php"},
-    "python": {"name": "estatewatch.scrape.python", "routing_key": "scrape.python"}
-  }
+    "php": {
+      "name": "estatewatch.scrape.php",
+      "routing_key": "scrape.php"
+    },
+    "python": {
+      "name": "estatewatch.scrape.python",
+      "routing_key": "scrape.python"
+    }
+  },
+  "retry_exchange": "estatewatch.retry",
+  "dead_exchange": "estatewatch.dead",
+  "retry_ms": [
+    5000,
+    15000,
+    30000
+  ],
+  "retryable": [
+    "connection_refused",
+    "connection_failure",
+    "connect_timeout",
+    "read_timeout",
+    "timeout",
+    "transient_server",
+    "rate_limit",
+    "proxy_connection_failure",
+    "request_timeout",
+    "database_unavailable",
+    "browser_unavailable",
+    "interrupted"
+  ]
 }

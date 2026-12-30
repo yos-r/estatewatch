@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace EstateWatch\Queue;
 
 use DateTimeImmutable;
-use EstateWatch\Persistence\Database;
 use EstateWatch\Scrape;
 use InvalidArgumentException;
 use JsonException;
@@ -23,10 +22,10 @@ final class Jobs
         $this->validator = new Validator();
     }
 
-    public function create(array $source, int $pages, int $listings): object
+    public function create(array $source, int $pages, int $listings, array $metadata = []): object
     {
-        $job = (object) [
-            'schema_version' => '1.0',
+        $job = (object) ($metadata + [
+            'schema_version' => '1.1',
             'job_id' => self::uuid(),
             'correlation_id' => self::uuid(),
             'source_code' => $source['code'],
@@ -36,12 +35,12 @@ final class Jobs
             'requested_at' => self::timestamp(microtime(true)),
             'attempt' => 1,
             'limits' => (object) ['max_pages' => $pages, 'max_listings' => $listings],
-        ];
+        ]);
         $this->validate($job);
         return $job;
     }
 
-    public function decode(string $body): object
+    public function decode(string $body, bool $checkSource = true): object
     {
         if (strlen($body) > self::MAX_BYTES) {
             throw new InvalidArgumentException('message_too_large');
@@ -51,11 +50,14 @@ final class Jobs
         } catch (JsonException) {
             throw new InvalidArgumentException('invalid_json');
         }
-        $this->validate($job);
+        $this->validateContract($job);
+        if ($checkSource) {
+            $this->validate($job);
+        }
         return $job;
     }
 
-    public function validate(mixed $job): array
+    public function validateContract(mixed $job): void
     {
         if (!$this->validator->validate($job, $this->schema)->isValid()
             || !is_int($job->attempt)
@@ -64,6 +66,15 @@ final class Jobs
             || !checkdate((int) substr($job->requested_at, 5, 2), (int) substr($job->requested_at, 8, 2), (int) substr($job->requested_at, 0, 4))) {
             throw new InvalidArgumentException('invalid_job_contract');
         }
+        if (isset($job->scheduled_at) && !checkdate((int) substr($job->scheduled_at, 5, 2),
+            (int) substr($job->scheduled_at, 8, 2), (int) substr($job->scheduled_at, 0, 4))) {
+            throw new InvalidArgumentException('invalid_job_contract');
+        }
+    }
+
+    public function validate(mixed $job): array
+    {
+        $this->validateContract($job);
         try {
             $source = Scrape::source($this->sources, $job->source_code, verifiedOnly: true);
         } catch (InvalidArgumentException) {
@@ -79,22 +90,6 @@ final class Jobs
             throw new InvalidArgumentException('no_local_fixture_for_source');
         }
         return $source;
-    }
-
-    public static function record(object $job): void
-    {
-        $db = Database::connect();
-        $statement = $db->prepare('INSERT INTO scrape_jobs
-            (id, correlation_id, source_code, worker_language, requested_at, command)
-            VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id');
-        $requested = new DateTimeImmutable($job->requested_at);
-        $statement->execute([$job->job_id, $job->correlation_id, $job->source_code, $job->worker_language,
-            $requested->format('Y-m-d H:i:s.u'), json_encode($job, JSON_THROW_ON_ERROR)]);
-        $statement = $db->prepare('SELECT command FROM scrape_jobs WHERE id = ?');
-        $statement->execute([$job->job_id]);
-        if (json_decode($statement->fetchColumn(), true, flags: JSON_THROW_ON_ERROR) != json_decode(json_encode($job), true)) {
-            throw new InvalidArgumentException('job_id_conflict');
-        }
     }
 
     public static function timestamp(float $seconds): string

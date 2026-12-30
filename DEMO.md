@@ -513,3 +513,44 @@ unset COMPOSE_FILE COMPOSE_PROJECT_NAME RABBITMQ_MANAGEMENT_PORT
 ```
 
 The cleanup command deletes this disposable fixture project's volumes. Use make broker-down to stop the normal broker with its data retained. [Walkthrough and exercise](docs/learning/p1.1-message-queues.md)
+
+## P1.2 autonomous execution fixture lab
+
+Run from the repository root.
+
+```sh
+make test
+make test-browser
+make test-http-lab
+make test-queue
+make test-scheduler
+make test-job-recovery
+```
+
+The three queue targets use separate disposable projects, ARM64 RabbitMQ 4.2.5, MySQL 8.4.13 and local HTTP fixtures. They remove their containers and volumes on exit. Run the targets sequentially, or assign different loopback management ports with `ESTATEWATCH_QUEUE_TEST_PORT`. Integration sets retry tiers to 1.2, 2 and 3 seconds and negotiates a four-second heartbeat. The shipped defaults are 5, 15 and 30 seconds with a 30-second heartbeat.
+
+| Scenario | Observed result |
+| --- | --- |
+| A. Autonomous cron | The 2026-12-30 15:33:00 UTC Vinci slot reached broker confirmation at 15:33:02.017949. The job finished successfully at 15:33:03.143501. The cron service invoked the producer autonomously. |
+| B. Duplicate scheduler invocation | Two manual scheduler invocations in the next UTC slot returned the same ID. MySQL held one row for that unique occurrence. |
+| C. Overlap | The second PHP worker received a job for the first worker's source and logged a deferral. The second attempt started after the first attempt finished. A competing database session could neither complete the owned attempt nor change the terminal job through an invalid transition. |
+| D. Delayed retry | Immoland's transient 503 produced a failed attempt, a confirmed 1.2-second TTL publication and an expired-message `x-death` entry. MySQL measured at least 1.2 seconds between the failed attempt's completion and the successor's start. An independent 429 with Retry-After 8 used a durable scheduler intent. Both jobs retained their original ID and finished on attempt 2. |
+| E. Exhausted retries | A persistent 503 produced four failed attempts and one terminal dead-letter entry. |
+| F. Permanent and invalid work | Changed fixture HTML went to the DLQ after one attempt. A 403 was terminal blocked. Malformed and misrouted commands also reached their respective language quarantines. |
+| G. Worker crash | A kill before claim left the original delivery recoverable. A kill after claim recorded an interrupted attempt. A kill during collection after a listing write reused that listing and inserted only the previously uncollected record. A kill after persisting a 429 delay retained the Retry-After floor. A kill after retry confirmation and before marking publication produced one failed and one successful execution attempt. |
+| H. Run commit before ACK | A crash after the run write and another after terminal state commit each ended with one successful attempt and no unnecessary re-execution. |
+| I. Broker outage | The Python consumer reopened its subscription after a broker restart and ACKed a new job. Both consumers exhausted a two-reconnect fixture budget on an unavailable startup port and stopped immediately on rejected credentials. A normal restart also preserved one ready command on each main queue. |
+| J. Graceful stop | PHP received SIGTERM during the slow Vinci job, completed it and ACKed before exiting zero. The job remained connected across the heartbeat interval. Python also exited zero when its short drain expired, left the delivery unsettled, and a replacement recovered it. |
+| K. Manual replay | The CLI required an explicit job UUID and fix attestation. Replay of the corrected fixture job succeeded under a new ID linked to the original permanently failed job. |
+
+The P1.1 regression test retained language routing, prefetch one, manual settlement, mandatory returns, durable restart and direct collection while RabbitMQ was down. A repeated completed command produced one logical job and one recorded run. One recorded crash replay took 9,061 ms. The final inventory was one Immoland listing with one snapshot and two Vinci listings with two snapshots. A temporary database connection failure left the original delivery unsettled, and a replacement consumer ACKed it after database connectivity was restored.
+
+Offline suites passed 38 PHPUnit tests with 226 assertions and 130 pytest tests. MySQL suites passed two PHPUnit tests with 15 assertions and four pytest tests. The browser fixture suite passed five PHPUnit tests with 69 assertions. The local HTTP lab passed one PHPUnit test with nine assertions and two pytest tests. See the [learning guide](docs/learning/p1.2-autonomous-execution.md) for the lock, attempt and retry mechanisms and the independent exercises.
+
+### P1.2 change inventory
+
+- Database and configuration. Added `database/migrations/003_job_lifecycle.sql`. Changed `shared/schemas/scrape-job.schema.json`, `shared/source-configs/{queue-topology,sources}.json` and `.env.example`.
+- Worker runtime. Added PHP `Queue/{Cron,Delivery,Lifecycle,Operations,Policy}.php` and Python `estatewatch/lifecycle.py`. Updated PHP `bin/estatewatch`, `Collection.php`, `Scrape.php`, `Http/Transport.php` and `Queue/{Broker,Jobs}.php`. Updated Python `estatewatch/{cli,queue,reliability}.py`.
+- Operations. Added `infrastructure/scheduler/{start,due,estatewatch.cron}`. Changed `Makefile`, `compose.yaml` and `infrastructure/docker/php.Dockerfile`.
+- Tests. Added `apps/php-worker/tests/AutonomousTest.php`. Updated `apps/python-worker/tests/unit/test_queue.py` and `infrastructure/queue/{compose.test.yaml,fixtures.php,test_queue.py}`.
+- Documentation. Added `docs/learning/p1.2-autonomous-execution.md` and its `.gitignore` exception. Updated `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md` and `docs/sources/queue-fixtures.md`.

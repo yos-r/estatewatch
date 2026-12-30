@@ -46,7 +46,7 @@ final class Scrape
         return $integer;
     }
 
-    public static function execute(string $root, array $source, int $pages, int $listings, LoggerInterface $logger, array $context = []): array
+    public static function execute(string $root, array $source, int $pages, int $listings, LoggerInterface $logger, array $context = [], ?\PDO $database = null, ?\Closure $retryAfter = null): array
     {
         if ($source['worker_language'] !== 'php') {
             throw new InvalidArgumentException('Use make scrape SOURCE=... to select the registered worker.');
@@ -69,9 +69,9 @@ final class Scrape
             }
             $browser = new BrowserSession(BrowserConfig::environment($root . '/var/browser'));
             $adapter = new Tecnocasa\Adapter($browser, new Tecnocasa\Parser(), $source['entry_point'], $listings, $delay);
-            $collection = new Collection(Database::connect(), null, $adapter, new Tecnocasa\Mapper($contract, $terms),
+            $collection = new Collection($database ?? Database::connect(), null, $adapter, new Tecnocasa\Mapper($contract, $terms),
                 $contract, $logger, $browser);
-            return $collection->runWithMetrics($source, $pages, $listings, $context);
+            return $collection->runWithMetrics($source, $pages, $listings, $context, $retryAfter);
         }
         $rawDelay = getenv('HTTP_REQUEST_DELAY_MS');
         if ($rawDelay !== false && $rawDelay !== '') {
@@ -94,7 +94,7 @@ final class Scrape
             ],
             default => throw new InvalidArgumentException('No PHP adapter for the registered source.'),
         };
-        $collection = new Collection(Database::connect(), $http, $adapter, $mapper, $contract, $logger);
-        return $collection->runWithMetrics($source, $pages, $listings, $context);
+        $collection = new Collection($database ?? Database::connect(), $http, $adapter, $mapper, $contract, $logger);
+        return $collection->runWithMetrics($source, $pages, $listings, $context, $retryAfter);
     }
 }
