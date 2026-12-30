@@ -21,6 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=8.3,<10"]
 browser = ["selenium==4.39.0"]
+playwright = ["playwright==1.57.0"]
 
 [project.scripts]
 estatewatch = "estatewatch.cli:main"
@@ -31,6 +32,8 @@ include = ["estatewatch*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
+    "playwright_browser: local Chromium and playground integration",
+    "playwright_proxy: local Chromium and authenticated Squid integration",
     "mysql: integration test against the local MySQL service",
     "http_lab: local playground and MySQL integration",
     "proxy_lab: authenticated Squid and local TLS integration",

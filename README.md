@@ -113,7 +113,7 @@ make test-scheduler
 make test-job-recovery
 ```
 
-The tests start isolated Compose projects with fictional HTTP sources. Scheduler and consumer services are separate. For reviewed live operation, enable the relevant source schedule in the registry and start services with `ESTATEWATCH_QUEUE_LIVE=1`. The supplied registry disables every live schedule. All schedules use UTC. Cron considers the current slot and skips missed slots.
+The tests start isolated Compose projects with fictional HTTP sources. Scheduler and consumer services are separate. For reviewed live operation, enable the relevant source schedule in the registry and start services with `ESTATEWATCH_QUEUE_LIVE=1`. Check the current registry flags before starting live scheduling. Schedules use UTC unless a source declares a timezone. Cron considers the current slot and skips missed slots.
 
 ```sh
 ESTATEWATCH_QUEUE_LIVE=1 make workers-up
@@ -131,3 +131,15 @@ make workers-down
 ```
 
 Run `ESTATEWATCH_QUEUE_LIVE=1 make schedule-due` to produce the current slot outside cron. After verifying a failed job's fix, use `make replay-job JOB_ID=<uuid> FIX_VERIFIED=1`. Replay creates a new job linked to the original. The workers retain the existing direct scrape path, enforce one active run per source and use up to three delayed retries. Retry tiers, heartbeat settings and drain time are configurable in [.env.example](.env.example). [Fixture runs and reproduction](DEMO.md#p12-autonomous-execution-fixture-lab) · [Architecture, operations, and exercises](docs/learning/p1.2-autonomous-execution.md)
+
+## P1.4 — Playwright and the Mubawab fixture
+
+```sh
+docker compose build python
+make test-playwright
+make test-playwright-proxy
+ESTATEWATCH_QUEUE_TEST_PORT=15736 make test-playwright-job
+make playwright-benchmark
+```
+
+The Python image includes Playwright 1.57.0 and its ARM64-compatible Chromium Headless Shell. The local browser, proxy and RabbitMQ tests run separately from `make test`. The queue test uses a disposable fixture project. In that project, `make scrape SOURCE=mubawab MAX_PAGES=2 MAX_LISTINGS=20`, `make publish SOURCE=mubawab` and `make logs SOURCE=mubawab` use the existing CLI paths. The exact live URL was used in a bounded manual run. Cron schedules Mubawab daily at 19:00 Europe/Paris through RabbitMQ, with caps of two result pages and ten unique listings. Use `make scrape SOURCE=mubawab MAX_PAGES=1 MAX_LISTINGS=3` for a manual run. The fixture defaults are two pages, 20 unique listings and at least one second between navigations. `PLAYWRIGHT_NAVIGATION_MS`, `PLAYWRIGHT_LOCATOR_MS` and `PLAYWRIGHT_FILTER_MEDIA` configure the browser. Load the existing P0.6 lab credentials before running the proxy target. [Access and fixture contract](docs/sources/mubawab.md) · [Playwright walkthrough](docs/learning/p1.4-playwright.md)

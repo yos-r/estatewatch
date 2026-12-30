@@ -128,3 +128,18 @@ Implement the unsolved WebDriver listing exercise and diagnose the stale-element
 **Scenario 2.** The database says a retry is due and there is no ready message. Which records tell you whether the TTL transfer was lost, the source is still active or the first publisher never recorded a confirm?
 
 **Independent work.** Implement the cron/Bash producer wrapper and deterministic retry classifier. Analyze the fictional job table and the unsolved redelivery debugging case. [Fifteen answered questions, five scenarios and exercises](docs/learning/p1.2-autonomous-execution.md)
+
+## P1.4 — Playwright interview practice
+
+| Question | Answer |
+| --- | --- |
+| How does the Python worker communicate with Chromium? | The Python Playwright runtime starts a local driver that launches and controls the browser. |
+| What is the boundary between a context and page? | A context provides isolated session state and configuration. A page represents one tab inside it. |
+| Why can a locator survive a rerender? | It resolves against the current DOM when used. A cached ElementHandle points to the previous node. |
+| What does a navigation timeout tell you? | The configured document readiness signal was not reached before the deadline. Inspect application readiness separately. |
+| How does Playwright coexist with the blocking RabbitMQ consumer? | The current execution child runs Playwright while the parent maintains AMQP heartbeats and settles the delivery after execution completes. |
+
+1. A redirected site returns HTTP 200 with a new title and zero cards. Identify the scope and readiness checks to inspect before changing any selector.
+2. A failed detail is followed by a successful one. Explain which rows and snapshots the repository writes and how the run reports a partial result.
+
+**Independent exercise.** Add the fictional disabled-pagination regression in the [walkthrough](docs/learning/p1.4-playwright.md). The walkthrough has fifteen answered questions and five debugging scenarios.

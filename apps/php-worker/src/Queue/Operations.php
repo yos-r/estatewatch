@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EstateWatch\Queue;
 
+use DateInvalidTimeZoneException;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
@@ -40,7 +41,16 @@ final class Operations
                     || !$this->boundedSchedule($source, $schedule)) {
                     throw new InvalidArgumentException('invalid_source_schedule');
                 }
-                if (!(new Cron($expression))->matches($now)) {
+                $timezone = $fixture ? 'UTC' : ($schedule['timezone'] ?? 'UTC');
+                if (!is_string($timezone)) {
+                    throw new InvalidArgumentException('invalid_schedule_timezone');
+                }
+                try {
+                    $zone = new DateTimeZone($timezone);
+                } catch (DateInvalidTimeZoneException) {
+                    throw new InvalidArgumentException('invalid_schedule_timezone');
+                }
+                if (!(new Cron($expression, $zone))->matches($now)) {
                     continue;
                 }
                 $lock = Lifecycle::sourceLock($source['code']);

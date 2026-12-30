@@ -1,7 +1,7 @@
 {
   "version": {"schema_version": "2.0"},
   "unknown source": {"source_code": "fictional"},
-  "disabled source": {"source_code": "mubawab"},
+  "Mubawab wrong queue": {"source_code": "mubawab", "worker_language": "php"},
   "wrong language": {"worker_language": "php"},
   "boolean": {"limits": {"max_pages": true, "max_listings": 2}},
   "decimal": {"limits": {"max_pages": 1.0, "max_listings": 2}},

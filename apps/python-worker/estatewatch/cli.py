@@ -25,20 +25,28 @@ from estatewatch.persistence import PersistenceError, Repository, connect
 from estatewatch.sources.immoland.adapter import Immoland
 from estatewatch.sources.immoland.mapper import Mapper as ImmolandMapper
 from estatewatch.sources.immoland.parser import ParseError as ImmolandParseError
+from estatewatch.sources.mubawab.adapter import Mubawab
+from estatewatch.sources.mubawab.live import LiveMubawab
+from estatewatch.sources.mubawab.mapper import Mapper as MubawabMapper
+from estatewatch.sources.mubawab.parser import ENTRY_PATH, FIXTURE_ORIGIN, ParseError as MubawabParseError
 from estatewatch.sources.remax.adapter import Remax
 from estatewatch.sources.remax.mapper import Mapper as RemaxMapper
 from estatewatch.sources.remax.parser import ParseError as RemaxParseError
 
-_PYTHON_SOURCES = {"immoland", "remax"}
-_PARSE_ERRORS = (ImmolandParseError, RemaxParseError, JsonResponseError)
+_PYTHON_SOURCES = {"immoland", "remax", "mubawab"}
+_PARSE_ERRORS = (ImmolandParseError, RemaxParseError, MubawabParseError, JsonResponseError)
 
 # collect function that takes a source, repository, http client, logger, pages, and limit as arguments and returns an integer status code
 def collect_result(
-    source: Source, repository: Repository, http: HttpClient | HttpxClient, logger: logging.Logger,
+    source: Source, repository: Repository, http: HttpClient | HttpxClient | Mubawab, logger: logging.Logger,
     pages: int, limit: int, job_context: dict | None = None, retry_after=None,
 ) -> dict:
     contract, terms = ListingContract(), Terms()
-    if source.code == "remax":
+    if source.code == "mubawab":
+        adapter = http
+        mapper = MubawabMapper(contract, terms, source)
+        detail = adapter.detail
+    elif source.code == "remax":
         adapter = Remax(http)
         mapper = RemaxMapper(contract, terms, source)
         detail = None
@@ -70,32 +78,33 @@ def collect_result(
         policy.observe(context, logger, retry_after)
     log(logging.INFO, "collection_started", max_pages=pages, max_listings=limit)
     try:
-        # give the wrapper to Adapter (Remax or Immoland) to discover the listings, then for each listing, parse it with the parser and map it to a record, validate it, and save it to the repository
-        for card in adapter.discover(pages, limit):
-            counts["discovered"] += 1 # increment the discovered count for each card discovered
-            try:
-                inputs = (card, detail(card)) if detail else (card,)
-                counts["parsed"] += 1 # increment the parsed count for each card parsed
-                record = mapper.map(*inputs)
-                counts["validated"] += 1
-                quality.observe(record)
-                counts[repository.save(record)] += 1
-                if warnings := record["metadata"]["validation_warnings"]:
-                    log(logging.WARNING, "listing_quality", external_id=card.external_id, warnings=warnings)
-            except FetchError as failure:
-                counts["rejected"] += 1
-                if failure.category in HALT:
-                    raise
-                counts["errors"] += 1
-                failure_category = failure.category
-                log(logging.WARNING, "listing_fetch_failed", external_id=card.external_id,
-                    category=failure.category, status=failure.status)
-            except (*_PARSE_ERRORS, ContractError, ValidationError) as failure:
-                counts["rejected"] += 1
-                counts["errors"] += 1
-                counts["validation_failures"] += isinstance(failure, (ContractError, ValidationError))
-                failure_category = classify_failure(failure)
-                log(logging.WARNING, "listing_rejected", category=failure_category, reason=safe_reason(failure))
+        with adapter.session() if isinstance(adapter, Mubawab) else nullcontext():
+            # give the wrapper to Adapter (Remax or Immoland) to discover the listings, then for each listing, parse it with the parser and map it to a record, validate it, and save it to the repository
+            for card in adapter.discover(pages, limit):
+                counts["discovered"] += 1 # increment the discovered count for each card discovered
+                try:
+                    inputs = (card, detail(card)) if detail else (card,)
+                    counts["parsed"] += 1 # increment the parsed count for each card parsed
+                    record = mapper.map(*inputs)
+                    counts["validated"] += 1
+                    quality.observe(record)
+                    counts[repository.save(record)] += 1
+                    if warnings := record["metadata"]["validation_warnings"]:
+                        log(logging.WARNING, "listing_quality", external_id=card.external_id, warnings=warnings)
+                except FetchError as failure:
+                    counts["rejected"] += 1
+                    if failure.category in HALT or failure.category == "browser_unavailable":
+                        raise
+                    counts["errors"] += 1
+                    failure_category = failure.category
+                    log(logging.WARNING, "listing_fetch_failed", external_id=card.external_id,
+                        category=failure.category, status=failure.status)
+                except (*_PARSE_ERRORS, ContractError, ValidationError) as failure:
+                    counts["rejected"] += 1
+                    counts["errors"] += 1
+                    counts["validation_failures"] += isinstance(failure, (ContractError, ValidationError))
+                    failure_category = classify_failure(failure)
+                    log(logging.WARNING, "listing_rejected", category=failure_category, reason=safe_reason(failure))
     except (*_PARSE_ERRORS, FetchError, PersistenceError) as failure:
         counts["errors"] += 1
         failure_category = classify_failure(failure)
@@ -104,6 +113,12 @@ def collect_result(
             status=getattr(failure, "status", None))
     counts["duplicates"] = adapter.duplicates
     counts["discovered"] += adapter.duplicates
+    if isinstance(adapter, Mubawab) and adapter.invalid_cards:
+        counts["discovered"] += adapter.invalid_cards
+        counts["rejected"] += adapter.invalid_cards
+        counts["errors"] += adapter.invalid_cards
+        failure_category = failure_category or "parsing_failure"
+        log(logging.WARNING, "listing_cards_rejected", count=adapter.invalid_cards)
     if isinstance(adapter, Remax) and adapter.rejections:
         count = len(adapter.rejections)
         counts["discovered"] += count
@@ -177,12 +192,19 @@ def execute(
 ) -> dict:
     if source.code not in _PYTHON_SOURCES or source.worker_language != "python":
         raise ValueError("source_has_no_enabled_python_adapter")
-    if os.getenv("ESTATEWATCH_FIXTURES") == "1":
-        if source.code != "immoland":
+    fixture = os.getenv("ESTATEWATCH_FIXTURES") == "1"
+    if fixture:
+        if source.code == "mubawab":
+            source = source.model_copy(update={
+                "base_url": FIXTURE_ORIGIN, "entry_point": FIXTURE_ORIGIN + ENTRY_PATH,
+                "parser_version": "1.4-fixture",
+            })
+        elif source.code == "immoland":
+            origin = "http://queue-fixtures-immoland:8000"
+            entry = urlsplit(source.entry_point)
+            source = source.model_copy(update={"base_url": origin, "entry_point": f"{origin}{entry.path}?{entry.query}"})
+        else:
             raise ValueError("no_local_fixture_for_source")
-        origin = "http://queue-fixtures-immoland:8000"
-        entry = urlsplit(source.entry_point)
-        source = source.model_copy(update={"base_url": origin, "entry_point": f"{origin}{entry.path}?{entry.query}"})
     try:
         delay = int(os.getenv("HTTP_REQUEST_DELAY_MS") or source.request_delay_ms) # also get the delay between requests from the environment variable or the source configuration
     except ValueError:
@@ -199,6 +221,19 @@ def execute(
     with (connect() if database is None else nullcontext(database)) as database: # we connect to the database and create a repository for storing the scraped data
         repository = Repository(database)
         with repository.collection_lock(f"source:{source.code}"), repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
+            if source.code == "mubawab":
+                updates = {}
+                for setting, field in (("PLAYWRIGHT_NAVIGATION_MS", "connect_timeout"),
+                                       ("PLAYWRIGHT_LOCATOR_MS", "read_timeout")):
+                    if os.getenv(setting):
+                        updates[field] = bounded_setting(setting, 60_000) / 1000
+                source = source.model_copy(update=updates)
+                filter_media = os.getenv("PLAYWRIGHT_FILTER_MEDIA") or ("0" if fixture else "1")
+                if filter_media not in {"0", "1"}:
+                    raise ValueError("invalid_playwright_filter_media")
+                browser_type = Mubawab if fixture else LiveMubawab
+                browser = browser_type(source, delay / 1000, proxy, proxy_id, user_agent, filter_media == "1")
+                return collect_result(source, repository, browser, logger, pages, limit, job_context, retry_after)
             if source.code == "remax":
                 timeout = httpx.Timeout(
                     connect=source.connect_timeout, read=source.read_timeout,
@@ -244,10 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result))
             return 0
         source = load_source(args.source) # figure out the source from the command line argument
-        if (
-            source.code not in _PYTHON_SOURCES or not source.enabled or source.worker_language != "python"
-            or source.implementation_status not in {"implemented", "verified"}
-        ):
+        enabled = source.enabled and source.implementation_status in {"implemented", "verified"}
+        if source.code not in _PYTHON_SOURCES or source.worker_language != "python" or not enabled:
             raise ValueError("source_has_no_enabled_python_adapter")
         pages = bounded_setting("MAX_PAGES", source.max_pages) # we get the maximum number of pages to scrape from the source configuration
         limit = bounded_setting("MAX_LISTINGS", source.max_listings)

@@ -86,7 +86,7 @@ final class Jobs
         if ($job->limits->max_pages > $source['max_pages'] || $job->limits->max_listings > $source['max_listings']) {
             throw new InvalidArgumentException('limits_exceed_source_scope');
         }
-        if (getenv('ESTATEWATCH_FIXTURES') === '1' && !in_array($job->source_code, ['vinci', 'immoland'], true)) {
+        if (getenv('ESTATEWATCH_FIXTURES') === '1' && !in_array($job->source_code, ['vinci', 'immoland', 'mubawab'], true)) {
             throw new InvalidArgumentException('no_local_fixture_for_source');
         }
         return $source;

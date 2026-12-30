@@ -30,3 +30,5 @@ apps/python-worker/build/
 !/docs/sources/queue-fixtures.md
 
 !/docs/learning/p1.2-autonomous-execution.md
+
+!/docs/learning/p1.4-playwright.md

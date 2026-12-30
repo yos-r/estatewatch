@@ -10,9 +10,10 @@ services:
     volumes:
       - ./infrastructure/queue/fixtures.php:/lab/fixtures.php:ro
       - ./shared/fixtures:/fixtures:ro
+      - ./apps/playground:/playground:ro
     networks:
       default:
-        aliases: [queue-fixtures-vinci, queue-fixtures-immoland]
+        aliases: [queue-fixtures-vinci, queue-fixtures-immoland, queue-fixtures-mubawab]
     healthcheck:
       test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8000/health') === 'ok' ? 0 : 1);"]
       interval: 2s

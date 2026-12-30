@@ -19,6 +19,15 @@ final class AutonomousTest extends TestCase
         self::assertTrue((new Cron('0-1/5 0 * * *'))->matches(new DateTimeImmutable('2026-12-30T00:00:00Z')));
     }
 
+    public function testParisCronFollowsWinterAndSummerTime(): void
+    {
+        $cron = new Cron('0 19 * * *', new DateTimeZone('Europe/Paris'));
+        self::assertTrue($cron->matches(new DateTimeImmutable('2026-12-30T18:00:00Z')));
+        self::assertFalse($cron->matches(new DateTimeImmutable('2026-12-30T17:00:00Z')));
+        self::assertTrue($cron->matches(new DateTimeImmutable('2027-07-01T17:00:00Z')));
+        self::assertFalse($cron->matches(new DateTimeImmutable('2027-07-01T18:00:00Z')));
+    }
+
     public function testCronRejectsInvalidFields(): void
     {
         foreach (['* * * *', '60 * * * *', '*/0 * * * *', '* * 0 * *', '* 9-3 * * *'] as $expression) {

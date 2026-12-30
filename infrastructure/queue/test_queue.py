@@ -80,8 +80,8 @@ def expect_state(expected, label):
     print(f"{label} PHP={expected[0]} Python={expected[1]} (ready, unacknowledged)", flush=True)
 
 
-def publish(source, listings=1):
-    output = command("make", "publish", f"SOURCE={source}", "MAX_PAGES=1", f"MAX_LISTINGS={listings}")
+def publish(source, listings=1, pages=1):
+    output = command("make", "publish", f"SOURCE={source}", f"MAX_PAGES={pages}", f"MAX_LISTINGS={listings}")
     result = json.loads(output.splitlines()[-1])
     assert result["outcome"] == "confirmed_and_routed", result
     return result["job_id"]
@@ -491,6 +491,80 @@ def recovery():
     stop("python")
 
 
+def playwright():
+    def snapshots():
+        return sql("""SELECT l.external_id, COUNT(s.id), l.amount FROM listings l
+                      JOIN listing_snapshots s ON s.listing_id=l.id WHERE l.source_code='mubawab'
+                      GROUP BY l.id ORDER BY l.external_id""")
+
+    def schedule(day):
+        result = compose("run", "--rm", "--no-deps", "-T", "php", "php",
+                         "tests/schedule_playwright_fixture.php", f"2026-12-{day}T17:00:00Z")
+        return json.loads(result)["occurrences"][0]
+
+    scheduled = schedule(29)
+    assert scheduled["outcome"] == "created"
+    assert schedule(29) == {**scheduled, "outcome": "duplicate_occurrence"}
+    assert schedule(30)["outcome"] == "skipped_source_pending"
+    expect_state(((0, 0), (1, 0)), "fixture schedule routes to Python")
+    start("python", "playwright")
+    ack("python", scheduled["job_id"])
+    first = snapshots()
+    assert first == "fixture-101\t1\t385500.125\nfixture-102\t1\tNULL\nfixture-103\t1\tNULL"
+    first_seen = sql("SELECT first_seen_at FROM listings WHERE external_id='fixture-101'")
+    replay = publish("mubawab", listings=2)
+    metrics = ack("python", replay)
+    assert snapshots() == first
+    assert sql(f"SELECT metrics->>'$.unchanged' FROM scrape_runs WHERE id='{metrics['run_id']}'") == "2"
+    republish(replay)
+    until(lambda: any(row["message"] == "job_ack_sent" and row["context"].get("job_id") == replay
+                      and row["context"].get("action") == "duplicate" for row in events("python")), "duplicate ACK")
+    assert history(replay) == "success"
+    fixture("mubawab-price")
+    changed = publish("mubawab")
+    ack("python", changed)
+    assert "fixture-101\t2\t386500.125" in snapshots()
+    assert sql("SELECT first_seen_at FROM listings WHERE external_id='fixture-101'") == first_seen
+    fixture("mubawab-partial")
+    partial = publish("mubawab", listings=2)
+    until(lambda: status(partial) == "partial", "removed detail yields partial run")
+    assert "fixture-102\t1\tNULL" in snapshots()
+    assert sql("SELECT COUNT(*) FROM listings WHERE source_code='mubawab' AND record->>'$.lifecycle.status'='active'") == "3"
+    assert event("python", "broker_reconnecting") is None
+    fixture("mubawab-repeat")
+    repeat = publish("mubawab", pages=2, listings=20)
+    until(lambda: status(repeat) == "partial", "repeated page yields partial run")
+    assert info(repeat)["attempts"][0]["category"] == "parsing_failure"
+    fixture("mubawab-empty")
+    empty = publish("mubawab")
+    until(lambda: status(empty) == "dead_lettered", "existing inventory and empty results yield terminal failure")
+    assert info(empty)["attempts"][0]["category"] == "unexpected_empty"
+    fixture("mubawab-price")
+    command("make", "scrape", "SOURCE=mubawab", "MAX_PAGES=2", "MAX_LISTINGS=20")
+    assert "mubawab" in command("make", "logs", "SOURCE=mubawab")
+    assert "fixture-101" in command("make", "listings")
+    stop("python")
+
+    start("python", "playwright-timeout", "-e", "PLAYWRIGHT_NAVIGATION_MS=2800")
+    fixture("mubawab-timeout")
+    timed = publish("mubawab")
+    until(lambda: history(timed) == "failed", "browser timeout persisted")
+    assert info(timed)["attempts"][0]["category"] == "connect_timeout"
+    fixture("mubawab-price")
+    timeout_ack = ack("python", timed)
+    assert history(timed).endswith(",success")
+    assert event("python", "broker_reconnecting") is None
+    assert timeout_ack["x_death"][0]["reason"] == "expired"
+    until(lambda: "chrome-headless" not in command("docker", "top", WORKERS["python"]),
+          "Chromium process released")
+    print("Playwright fixture: three inserts, replay unchanged, price snapshot, partial preserved all active rows,"
+          " repeated and empty pages handled, direct CLI and scheduled Python routing verified, timeout retried via TTL and ACKed", flush=True)
+    final = snapshots()
+    assert final == first.replace("fixture-101\t1\t385500.125", "fixture-101\t2\t386500.125")
+    print(final, flush=True)
+    stop("python")
+
+
 def connection_policy():
     for language in ("php", "python"):
         for suffix, expected, setting in (
@@ -523,7 +597,7 @@ if __name__ == "__main__":
     try:
         setup()
         mode = sys.argv[1] if len(sys.argv) > 1 else "queue"
-        {"queue": queue_regression, "scheduler": scheduler, "recovery": recovery, "connection": connection_policy}[mode]()
+        {"queue": queue_regression, "scheduler": scheduler, "recovery": recovery, "connection": connection_policy, "playwright": playwright}[mode]()
         if mode == "recovery":
             connection_policy()
     except BaseException:

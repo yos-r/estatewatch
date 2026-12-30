@@ -55,3 +55,7 @@ Compare the app shell with the JSON listing POST, then trace `value[].content` t
 - Inspect a TTL retry and an explicit terminal dead-letter publication. Compare request-level retry counts with the new attempt number and trace the Retry-After eligibility time.
 - Compare the PHP and Python connection owners. Stop a worker during a fixture run, and locate the run completion, acknowledgement and shutdown events.
 - Solve the independent Bash, retry-policy and crash-recovery exercises before discussing the debugging exercise. [P1.2 learning guide](docs/learning/p1.2-autonomous-execution.md)
+
+## P1.4 — Synchronous Playwright
+
+Start with the delayed locator and context tests. Compare the detached ElementHandle with its re-resolving locator. Follow the selected JSON response through the request events, then compare transferred bytes after media interception. Trace a scheduled fixture run through the synchronous browser child, existing MySQL snapshot transaction and parent ACK. Run the independent async navigation example and explain what each await suspends. [Walkthrough and exercises](docs/learning/p1.4-playwright.md)

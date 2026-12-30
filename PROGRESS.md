@@ -94,3 +94,17 @@ Each run logged 810,405 decoded response bytes and no retries or collection erro
 - Added the UTC cron service and one registry configuration for scheduling. The fixture ran autonomously and repeated scheduler calls produced one occurrence. Every live schedule stays disabled.
 - Both workers keep their AMQP connection active while a child runs the existing scrape pipeline. They support bounded reconnect, graceful drain and recovery after forced termination. Operational commands expose failure and attempt history and allow explicit linked manual replay.
 - Verification covered all A–K fixture scenarios, the P1.1 queue regression and the offline, MySQL, browser and local HTTP suites. The dashboard is deferred to P1.5. [Commands and measured results](DEMO.md#p12-autonomous-execution-fixture-lab) · [Walkthrough, interview questions and independent exercises](docs/learning/p1.2-autonomous-execution.md)
+
+## P1.3 — Asynchronous HTTP scraping
+
+**Status** Intentionally deferred.
+
+## P1.4 — Synchronous Playwright and Mubawab fixture
+
+**Status** Browser infrastructure and fixture regression suites passed. A later operator-directed manual live sample inserted three listings. Cron is configured to schedule Mubawab daily at 19:00 Europe/Paris through the existing Python RabbitMQ queue, capped at ten listings.
+
+- The first milestone review stopped at the robots and terms check. The later live run used the exact sale search and verified the published page-two link retained all three IDs. It inserted three confirmed sales in Les Berges Du Lac 2, Tunis, through the existing persistence path. The full ID-to-location mapping is still unknown.
+- Playwright 1.57.0 runs Chromium Headless Shell 143.0.7499.4 on the existing ARM64 Python 3.12 worker image. The fixture uses one context and page, bounded discovery, the shared normalization and MySQL pipeline, and the existing Python job route.
+- Four local Playwright browser tests and one Squid test passed. They cover delayed rendering, DOM replacement, context isolation, JSON traffic, media interception, proxy authentication and timeout cleanup. The benchmark recorded the current measurements against Selenium on the same dynamic page.
+- The disposable MySQL and RabbitMQ lab collected three unique records from five card occurrences. Replay added no snapshots, one price change added one snapshot, and a partial run kept all three listings active. The scheduler reused source overlap and occurrence checks. A browser timeout recovered through the existing retry queue and the final ACK followed Chromium cleanup.
+- [Source evidence](docs/sources/mubawab.md) · [Commands and results](DEMO.md#p14-playwright-fixture-lab) · [Interview questions and independent exercise](docs/learning/p1.4-playwright.md)

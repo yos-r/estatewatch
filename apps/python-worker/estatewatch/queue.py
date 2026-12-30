@@ -62,7 +62,7 @@ class Jobs:
             raise InvalidJob("source_worker_mismatch")
         if job["limits"]["max_pages"] > source.max_pages or job["limits"]["max_listings"] > source.max_listings:
             raise InvalidJob("limits_exceed_source_scope")
-        if os.getenv("ESTATEWATCH_FIXTURES") == "1" and source.code not in {"vinci", "immoland"}:
+        if os.getenv("ESTATEWATCH_FIXTURES") == "1" and source.code not in {"vinci", "immoland", "mubawab"}:
             raise InvalidJob("no_local_fixture_for_source")
         return source
 

@@ -45,7 +45,7 @@ test-db: migrate
 	$(worker) composer test -- --group mysql
 
 test-python:
-	$(run) --no-deps python python -m pytest -m 'not mysql and not http_lab and not proxy_lab and not fault_lab'
+	$(run) --no-deps python python -m pytest -m 'not mysql and not http_lab and not proxy_lab and not fault_lab and not playwright_browser and not playwright_proxy'
 
 test-python-db: migrate
 	$(run) -e ESTATEWATCH_TEST_MYSQL=1 python python -m pytest -m mysql
@@ -202,3 +202,20 @@ test-scheduler:
 
 test-job-recovery:
 	python3 infrastructure/queue/test_queue.py recovery
+
+.PHONY: test-playwright test-playwright-proxy test-playwright-job
+test-playwright:
+	docker compose up -d --wait playground
+	$(run) --no-deps -e ESTATEWATCH_TEST_PLAYWRIGHT=1 -e PLAYWRIGHT_TEST_ARTIFACTS -v ./var/browser:/app/var/browser python python -m pytest -s -m playwright_browser
+
+test-playwright-proxy: proxy-up
+	$(run) --no-deps $(lab_proxy) -e ESTATEWATCH_TEST_PLAYWRIGHT=1 python python -m pytest -s -m playwright_proxy
+	@docker compose exec -T proxy-a tail -n 20 /var/log/squid/access.log | grep -E 'TCP_(MISS/200|DENIED/407).*GET http://playground:8000/reliability/browser'
+
+test-playwright-job:
+	python3 infrastructure/queue/test_queue.py playwright
+
+.PHONY: playwright-benchmark
+playwright-benchmark: browser-up
+	$(run) --no-deps -v ./apps/python-worker/exercises:/exercises:ro python \
+		sh -ec "python -m pip install --quiet --no-cache-dir '.[browser]' && python /exercises/benchmark_playwright.py"

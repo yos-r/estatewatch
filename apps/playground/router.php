@@ -53,6 +53,10 @@ switch ($path) {
         echo '<!doctype html><title>Access denied</title><h1>Access denied</h1>';
         return;
 }
+require __DIR__ . '/mubawab-fixture.php';
+if (is_string($path) && mubawabFixture($path)) {
+    return;
+}
 require __DIR__ . '/reliability.php';
 if (is_string($path) && reliabilityScenario($path)) {
     return;

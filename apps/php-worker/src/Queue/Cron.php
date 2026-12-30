@@ -12,8 +12,10 @@ final class Cron
 {
     private array $values;
 
-    public function __construct(string $expression)
-    {
+    public function __construct(
+        string $expression,
+        private readonly DateTimeZone $timezone = new DateTimeZone('UTC'),
+    ) {
         $fields = preg_split('/\s+/', trim($expression));
         if (count($fields) !== 5) {
             throw new InvalidArgumentException('invalid_schedule_expression');
@@ -44,7 +46,7 @@ final class Cron
 
     public function matches(DateTimeImmutable $time): bool
     {
-        $time = $time->setTimezone(new DateTimeZone('UTC'));
+        $time = $time->setTimezone($this->timezone);
         [$minute, $hour, $day, $month, $weekday] = array_map('intval', explode(' ', $time->format('i G j n w')));
         [$dom, $domWildcard] = $this->values[2];
         [$dow, $dowWildcard] = $this->values[4];

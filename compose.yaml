@@ -81,6 +81,7 @@ services:
       timeout: 4s
       retries: 30
   python: &python
+    init: true
     build:
       context: .
       dockerfile: apps/python-worker/Dockerfile
@@ -90,6 +91,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
       HTTP_REQUEST_DELAY_MS: ${HTTP_REQUEST_DELAY_MS:-}
+      PLAYWRIGHT_NAVIGATION_MS: ${PLAYWRIGHT_NAVIGATION_MS:-}
+      PLAYWRIGHT_LOCATOR_MS: ${PLAYWRIGHT_LOCATOR_MS:-}
+      PLAYWRIGHT_FILTER_MEDIA: ${PLAYWRIGHT_FILTER_MEDIA:-}
       SELENIUM_URL: ${SELENIUM_URL:-http://selenium:4444}
     volumes:
       - ./apps/python-worker/estatewatch:/app/apps/python-worker/estatewatch:ro

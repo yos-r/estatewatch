@@ -22,6 +22,12 @@ if (in_array($path, ['/proprietes', '/recherche'], true)) {
         return;
     }
 }
+if (is_string($path) && is_readable('/playground/mubawab-fixture.php')) {
+    require '/playground/mubawab-fixture.php';
+    if (mubawabFixture($path, $mode)) {
+        return;
+    }
+}
 switch ($path) {
     case '/health':
         echo 'ok';

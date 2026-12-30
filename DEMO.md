@@ -554,3 +554,73 @@ Offline suites passed 38 PHPUnit tests with 226 assertions and 130 pytest tests.
 - Operations. Added `infrastructure/scheduler/{start,due,estatewatch.cron}`. Changed `Makefile`, `compose.yaml` and `infrastructure/docker/php.Dockerfile`.
 - Tests. Added `apps/php-worker/tests/AutonomousTest.php`. Updated `apps/python-worker/tests/unit/test_queue.py` and `infrastructure/queue/{compose.test.yaml,fixtures.php,test_queue.py}`.
 - Documentation. Added `docs/learning/p1.2-autonomous-execution.md` and its `.gitignore` exception. Updated `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md` and `docs/sources/queue-fixtures.md`.
+
+## P1.4 — Playwright fixture lab
+
+Run from the repository root. Pick a free management port for the disposable RabbitMQ project.
+
+```sh
+docker compose build python
+make test
+make test-browser test-http-lab
+make test-proxy test-fault test-browser-proxy
+make test-playwright test-playwright-proxy
+ESTATEWATCH_QUEUE_TEST_PORT=15737 make test-playwright-job
+ESTATEWATCH_QUEUE_TEST_PORT=15735 make test-queue test-scheduler test-job-recovery
+make playwright-benchmark
+```
+
+The proxy commands require the existing lab credentials. The fixture job harness exercises the confirmed producer, the UTC scheduler, Python consumption, MySQL persistence and failure handling. It owns its own database and broker. The development database and broker are independent.
+
+| Suite | Baseline | With P1.4 |
+| --- | ---: | ---: |
+| PHP offline | 38 tests, 226 assertions | 38 tests, 226 assertions |
+| PHP MySQL | 2 tests, 15 assertions | 2 tests, 15 assertions |
+| Python offline | 130 passed | 140 passed |
+| Python MySQL | 4 passed | 4 passed |
+| PHP Selenium | 5 tests, 68 assertions | 5 tests, 70 assertions |
+| PHP/Python HTTP lab | 1 test, 9 assertions / 2 passed | 1 test, 9 assertions / 2 passed |
+| Squid HTTP/TLS PHP/Python | 1 test, 21 assertions / 2 passed | 1 test, 21 assertions / 2 passed |
+| Fault lab PHP/Python | 1 test, 6 assertions / 2 passed | 1 test, 6 assertions / 2 passed |
+| PHP Selenium proxy | 2 tests, 3 assertions | 2 tests, 3 assertions |
+| Playwright local browser | — | 4 passed |
+| Playwright Squid | — | 1 passed |
+
+The first proxy baseline lacked lab credentials. The first queue baseline tried an occupied port. The proxy baseline succeeded with local test credentials, and the isolated queue baseline used free ports 15731 and 15732. The Selenium assertion total includes assertions executed inside polling callbacks. The queue, scheduler and recovery suites passed before and after P1.4. Post-change verification covered consumer routing and ACK, crash redelivery, broker restart, UTC occurrence deduplication, TTL retry, dead-letter exhaustion, explicit replay, reconnect policy and grace-expiry recovery.
+
+**Browser A–F.** The ARM64 container reported Python 3.12.16, Playwright 1.57.0 and Chromium 143.0.7499.4. The existing delayed-content exercise resolved two cards and showed a locator resolving after DOM replacement. Two contexts had independent cookie and storage state. The local fetch returned JSON with HTTP 200. Resource timing reported 2,242 bytes and three responses unfiltered, then 1,928 bytes and two responses with filtering. Both runs emitted three request events and extracted the DOM image URL. Page processing measured 311 ms and 307 ms in this observation. Squid recorded HTTP 200 forwarding following the Basic challenge and HTTP 407 for invalid credentials. An unavailable port and a silent local proxy produced the expected connection error and deadline. The two timeout paths released their pages and browser processes.
+
+**Controlled comparison.** Both frameworks opened the existing playground and extracted the same two cards using the same JavaScript projection. Navigation used the DOM-content-ready strategy and both waited for a visible card. Both ran on ARM64 and connected directly to the playground. Selenium used a running server with Chromium 143.0.7499.169. Playwright launched local Headless Shell 143.0.7499.4.
+
+| One cold session | Playwright | Selenium Remote |
+| --- | ---: | ---: |
+| Startup | 603.77 ms | 933.69 ms |
+| Navigation | 8.06 ms | 46.60 ms |
+| Content readiness after navigation | 1,320.97 ms | 1,015.74 ms |
+| Extraction | 15.58 ms | 4.72 ms |
+| Total through extraction | 1,948.38 ms | 2,000.74 ms |
+| Browser performance entries | 1 | 2 |
+| Reported transfer | 2,371 bytes | 2,715 bytes |
+
+Browser processes and poll intervals differ. Resource Timing entries describe the document and visible resource timings rather than all process traffic. Browser memory was not measured. This single local comparison supports no general speed ranking.
+
+**Live G.** The first milestone review stopped at the robots and terms check. A later operator-directed check opened the exact URL and its published page-two link in Chromium. Both pages returned HTTP 200 and preserved the three town IDs. The bounded sample processed three verified sales and wrote three MySQL listing rows and three initial snapshots in 5.957 s, with four successful navigations and zero retries. All three prices were on request. A one-record run using the regular CLI reported one unchanged listing and zero additional snapshots. The live parser cases increased the Python offline suite to 144 passing tests. The [source investigation](docs/sources/mubawab.md) records the live selectors and remaining limitations.
+
+**Fixture H–J.** In the disposable project, the first scheduled job read five card occurrences across two pages. It skipped two duplicates, made five successful top-level navigations and normalized three unique records. The measured run took 5.349 s. Replay preserved three listing rows and three baseline snapshots. A controlled price change from `385500.125` to `386500.125` produced a fourth snapshot while preserving first-seen. A removed detail left all three rows active. The repeated page produced a partial result, and a recognized empty result with historical inventory produced a terminal `unexpected_empty` outcome. The harness also verified direct CLI collection, logs and listings.
+
+The fixture scheduler routed the command to `scrape.python`, suppressed the duplicate UTC occurrence and skipped a second slot while the first source job was pending. Republishing the same job produced a duplicate ACK. An induced `connect_timeout` retried through the existing broker TTL tier and succeeded. The Python parent stayed connected under a configured four-second heartbeat. The harness checked that no Chromium process remained before stopping the worker.
+
+The independent async example printed `Appartement à El Menzah`. Opt-in diagnostics were verified with `PLAYWRIGHT_TEST_ARTIFACTS=1 make test-playwright`. The generated HTML, PNG and trace ZIP are under the ignored `var/browser/playwright/` directory.
+
+A manual startup probe set `PLAYWRIGHT_BROWSERS_PATH` to a nonexistent directory and observed `browser_configuration_failure`. A separate probe closed the adapter's page before a locator operation and observed `browser_unavailable` with the browser disconnected after cleanup.
+
+### Files in this milestone
+
+| Area | Files |
+| --- | --- |
+| Browser and source | `apps/python-worker/estatewatch/browser/{__init__,playwright_session}.py`, `apps/python-worker/estatewatch/sources/mubawab/{__init__,adapter,parser,mapper}.py` |
+| Existing integration points | `estatewatch/{cli,config,queue}.py` in the Python worker, `apps/php-worker/src/Scrape.php`, `apps/php-worker/src/Queue/{Jobs,Operations}.php`, `shared/source-configs/sources.json` |
+| Build and commands | `apps/python-worker/{Dockerfile,pyproject.toml}`, `compose.yaml`, `Makefile`, `.env.example`, `.gitignore` |
+| Fixtures and tests | `apps/playground/{router,mubawab-fixture}.php`, `infrastructure/queue/{compose.test.yaml,fixtures.php,test_queue.py}`, `apps/php-worker/tests/schedule_playwright_fixture.php`, `apps/python-worker/tests/{unit/test_mubawab,integration/test_playwright}.py` |
+| Exercises | `apps/python-worker/exercises/{playwright_async,benchmark_playwright}.py` |
+| Documentation | `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md`, `docs/sources/mubawab.md`, `docs/learning/p1.4-playwright.md` |

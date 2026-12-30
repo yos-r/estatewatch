@@ -144,13 +144,13 @@
     "code": "mubawab",
     "display_name": "Mubawab Tunisia",
     "base_url": "https://www.mubawab.tn",
-    "entry_point": "https://www.mubawab.tn/sc/appartements-a-vendre",
-    "scope": "Apartment sales from the supplied candidate entry point",
+    "entry_point": "https://www.mubawab.tn/fr/cc/immobilier-a-vendre:tw:74639,76008,95367",
+    "scope": "Sales filtered by the supplied opaque location IDs 74639,76008,95367",
     "worker_language": "python",
-    "extraction_strategy": null,
-    "enabled": false,
-    "implementation_status": "registered",
-    "parser_version": null,
+    "extraction_strategy": "browser",
+    "enabled": true,
+    "implementation_status": "verified",
+    "parser_version": "1.4-live",
     "connect_timeout": 5,
     "read_timeout": 15,
     "request_delay_ms": 1000,
@@ -162,8 +162,14 @@
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
-      "cron": null
-    }
+      "enabled": true,
+      "cron": "0 19 * * *",
+      "fixture_cron": "0 17 * * *",
+      "max_pages": 2,
+      "max_listings": 10,
+      "timezone": "Europe/Paris"
+    },
+    "browser_engine": "chromium",
+    "automation_framework": "playwright"
   }
 ]
