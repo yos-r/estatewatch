@@ -151,3 +151,40 @@ SELECT status, metrics->>'$.inserted' AS inserted, metrics->>'$.unchanged' AS un
 FROM scrape_runs WHERE source_code = 'century21' ORDER BY started_at;
 SQL
 ```
+
+## P0.4 RE/MAX live verification
+
+On 2026-12-29, Chrome identified the public same-origin JSON listing POST. A minimal cURL probe returned two records, HTTP/2 200, 6,293 compressed body bytes, 25,945 decoded bytes and 0.271 s total. It preserved the UI filters and required no prefetch, session cookie, authentication or Chrome-specific headers. [Request inventory and mapping](docs/sources/remax.md)
+
+```bash
+docker compose build python
+make sources
+make scrape SOURCE=remax MAX_PAGES=2 MAX_LISTINGS=4
+make scrape SOURCE=remax MAX_PAGES=2 MAX_LISTINGS=4
+make listings
+make runs
+make logs SOURCE=remax
+```
+
+| Run | HTTP 200 | Validated | Inserted | Updated | Unchanged | Duration |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 2 | 4 | 4 | 0 | 0 | 4.175 s |
+| Replay | 2 | 4 | 0 | 0 | 4 | 1.555 s |
+
+Each run logged 63,637 decoded bytes and no retries or collection errors. The runs correspond to offsets 0 and 2 at page size 2. Stored values passed the shared JSON Schema and matched the identity, decimal amount, URL and content hash columns. All four last-seen values advanced and MySQL retained one snapshot per listing. The same database held 10 Vinci, 20 Immoland and 18 Century 21 listings. PHP independently validated the four RE/MAX records and reproduced their content hashes. `make logs SOURCE=remax` returns persisted run summaries. Per-listing validation warnings appear on stderr during collection.
+
+| Command | Observed result |
+| --- | --- |
+| `make test-python` | 80 offline tests passed, including 33 RE/MAX tests and eight Immoland adapter tests. |
+| `make test-python-db` | Three passed, including the mocked RE/MAX persistence and replay test. |
+| `make test-php` | 23 passed, 130 assertions. |
+| `make test-db` | One passed, 10 assertions. |
+| `make sources` | RE/MAX reports `python verified`. |
+
+The Python image reported Python 3.12.16, HTTPX 0.29.0 and pytest 9.2.0. The controlled comparison used local HTTP with two sanitized listings per response. JSON averaged 0.192 ms per parse and HTML 0.538 ms. The fixture JSON was 2,227 bytes per response versus 266 for two minimal HTML cards.
+
+```bash
+docker compose run --rm --no-deps -T -e PYTHONPATH=. python python tests/benchmark_remax.py
+```
+
+[Full benchmark and independent exercises](docs/learning/p0.4-network-extraction.md#performance-measurements)

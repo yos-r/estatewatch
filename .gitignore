@@ -11,4 +11,5 @@ spec-p0.md
 **/*.egg-info/
 apps/python-worker/build/
 *.md
+!docs/learning/p0.4-network-extraction.md
 

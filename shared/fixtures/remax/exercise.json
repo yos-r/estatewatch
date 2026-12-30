@@ -1,0 +1,18 @@
+{
+  "pages": {
+    "start": {
+      "listings": [
+        {"key": "practice-101", "display": {"title": "Fictional apartment"}, "offer": {"amount": "1234.567", "currency": "TND"}, "link": "/practice/101"},
+        {"key": "practice-102", "display": {"title": "Fictional house"}, "offer": null, "link": "/practice/102"}
+      ],
+      "next": "second"
+    },
+    "second": {
+      "listings": [
+        {"key": "practice-101", "display": {"title": "Fictional apartment"}, "offer": {"amount": "1234.567", "currency": "TND"}, "link": "/practice/101"},
+        {"key": "practice-103", "display": {"title": "Fictional office"}, "offer": {"amount": "2000", "currency": "TND"}, "link": "/practice/103"}
+      ],
+      "next": "second"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "@odata.count": 4,
+  "results": [
+    {
+      "content": {
+        "ListingKey": "10000000-0000-4000-8000-000000000001",
+        "TenantId": 6,
+        "MacroRegionId": 1048,
+        "ListingCountryCode": "TN",
+        "TransactionTypeUID": 261,
+        "IsViewable": true,
+        "OnHoldListing": false,
+        "IsRegionalOffice": false,
+        "ListingClass": 2,
+        "MLSID": "90000001-1",
+        "ListingReference": "",
+        "ListingCurrency": "TND",
+        "ListingPrice": 1234,
+        "HidePricePublic": false,
+        "Province": "Ariana",
+        "City": "Quartier Exemple",
+        "TotalArea": 100,
+        "BuiltArea": 90,
+        "NumberOfBedrooms": 2,
+        "TotalNumOfRooms": 3,
+        "NumberOfBathrooms": 1,
+        "LivingArea": null,
+        "YearBuilt": "2020",
+        "LastUpdatedOnWeb": 1798542000,
+        "ShowAddressPublic": false,
+        "Location": {
+          "type": "Point",
+          "coordinates": [
+            0,
+            0
+          ]
+        },
+        "ListingDescriptions": [
+          {
+            "Description": "Appartement S+2 de démonstration",
+            "DescriptionTypeUID": "1113",
+            "LanguageCode": "fr-TN"
+          },
+          {
+            "Description": "Texte fictif.<br>Deux chambres.",
+            "DescriptionTypeUID": "629",
+            "LanguageCode": "fr-TN"
+          }
+        ],
+        "ShortLinks": [
+          {
+            "ShortLink": "fr-tn/biens/appartement/vente/quartier-exemple/90000001-1",
+            "LanguageCode": "fr-TN"
+          }
+        ],
+        "ListingFeatures": [
+          {
+            "FeatureName": "PropertyFeatures_Balcony"
+          },
+          {
+            "FeatureName": "PropertyFeatures_Residential"
+          }
+        ]
+      }
+    }
+  ]
+}

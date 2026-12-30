@@ -82,24 +82,24 @@
     "display_name": "RE/MAX Tunisia",
     "base_url": "https://www.remax.com.tn",
     "entry_point": "https://www.remax.com.tn/listings?Country=Tunisie&CountryId=1048&ListingClass=-1&TransactionTypeUID=261",
-    "scope": "Supplied query with transaction parameter pending verification",
+    "scope": "Bounded recent listings from the supplied Tunisia search with TransactionTypeUID 261",
     "worker_language": "python",
-    "extraction_strategy": null,
-    "enabled": false,
-    "implementation_status": "registered",
-    "parser_version": null,
+    "extraction_strategy": "json_api",
+    "enabled": true,
+    "implementation_status": "verified",
+    "parser_version": "1.0.0",
     "connect_timeout": 5,
     "read_timeout": 15,
     "request_delay_ms": 1000,
     "max_pages": 2,
     "max_listings": 20,
     "retry": {
-      "max_attempts": 2,
+      "max_attempts": 1,
       "max_wait_seconds": 30
     },
     "proxy_profile": null,
     "schedule": {
-      "enabled": false,
+      "enabled": true,
       "cron": null
     }
   },

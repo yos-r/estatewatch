@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "ExampleSearchError",
+    "message": "Fictional response"
+  }
+}

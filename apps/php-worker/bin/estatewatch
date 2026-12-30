@@ -57,10 +57,18 @@ try {
         case 'listings':
         case 'runs':
             $db = Database::connect();
+            $sourceCode = $command === 'runs' ? ($argv[2] ?? '') : '';
+            if ($sourceCode !== '' && !isset($sources[$sourceCode])) {
+                throw new InvalidArgumentException('Unknown source. See make sources.');
+            }
             $sql = $command === 'listings'
                 ? 'SELECT source_code, external_id, reference, title, amount, first_seen_at, last_seen_at, url FROM listings ORDER BY last_seen_at DESC, id DESC LIMIT 50'
-                : 'SELECT source_code, id, started_at, finished_at, status, metrics FROM scrape_runs ORDER BY started_at DESC LIMIT 20';
-            foreach ($db->query($sql) as $row) {
+                : 'SELECT source_code, id, started_at, finished_at, status, metrics FROM scrape_runs'
+                    . ($sourceCode === '' ? '' : ' WHERE source_code = ?')
+                    . ' ORDER BY started_at DESC LIMIT 20';
+            $statement = $db->prepare($sql);
+            $statement->execute($sourceCode === '' ? [] : [$sourceCode]);
+            foreach ($statement as $row) {
                 if (isset($row['metrics'])) {
                     $row['metrics'] = json_decode($row['metrics'], true, flags: JSON_THROW_ON_ERROR);
                 }

@@ -39,7 +39,7 @@ def load_source(code: str) -> Source:
 
 
 def bounded_setting(name: str, maximum: int) -> int:
-    value = os.getenv(name)
+    value = os.getenv(name) # get the value of the environment variable with the given name
     if not value:
         return maximum
     if not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= maximum:

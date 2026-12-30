@@ -1,4 +1,4 @@
-.PHONY: up down migrate sources scrape listings runs test test-php test-db test-python test-python-db
+.PHONY: up down migrate sources scrape listings runs logs test test-php test-db test-python test-python-db
 
 export SOURCE MAX_PAGES MAX_LISTINGS
 
@@ -32,6 +32,9 @@ listings:
 
 runs:
 	$(worker) $(cli) runs
+
+logs:
+	$(worker) $(cli) runs "$(SOURCE)"
 
 test: test-php test-db test-python test-python-db
 

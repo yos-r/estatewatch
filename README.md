@@ -1,6 +1,6 @@
 # EstateWatch Engine
 
-A bounded real estate monitoring engine for Tunisian sources. The Vinci and Century 21 adapters run in PHP and the Immoland adapter runs in Python. All three use the same listing contract, normalization dictionaries and MySQL database. The registry tracks the readiness of all six target sites.
+A bounded real estate monitoring engine for Tunisian sources. The Vinci and Century 21 adapters run in PHP and the Immoland and RE/MAX adapters run in Python. All four use the same listing contract, normalization dictionaries and MySQL database. The registry tracks the readiness of all six target sites.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ make listings
 make runs
 ```
 
-The workers run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional Immoland request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
+The workers run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional Python request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
 
 ### Explicit live smoke tests
 
@@ -25,7 +25,7 @@ make scrape SOURCE=immoland MAX_PAGES=1 MAX_LISTINGS=3
 make scrape SOURCE=century21 MAX_PAGES=1 MAX_LISTINGS=3
 ```
 
-Review the source's access notes before running live collection. Each enabled source defaults to two index pages and 20 details. For Immoland, `make scrape SOURCE=immoland` and `make scrape SOURCE=immoland MAX_PAGES=2 MAX_LISTINGS=20` use the same limits. `MAX_PAGES` and `MAX_LISTINGS` can lower them. The CLI looks up the worker language in the registry and Make starts the corresponding Compose service. The Python worker uses `python -m estatewatch scrape immoland`. [Vinci source notes](docs/sources/vinci.md) · [Immoland source notes](docs/sources/immoland.md)
+Review the source's access notes before running live collection. Each enabled source defaults to two index pages and 20 listings. For Immoland, `make scrape SOURCE=immoland` and `make scrape SOURCE=immoland MAX_PAGES=2 MAX_LISTINGS=20` use the same limits. `MAX_PAGES` and `MAX_LISTINGS` can lower them. The CLI looks up the worker language in the registry and Make starts the corresponding Compose service. The Python worker uses `python -m estatewatch scrape immoland`. [Vinci source notes](docs/sources/vinci.md) · [Immoland source notes](docs/sources/immoland.md)
 
 | Command | Result |
 | --- | --- |
@@ -41,7 +41,7 @@ Century 21 is enabled for the approved bounded public search. Use `make scrape S
 
 ## How collection works
 
-Both workers acquire the existing MySQL advisory lock for the source host before fetching. Vinci uses Guzzle and DomCrawler to read public loader data. Century 21 reads cards, details and JSON-LD with DOMDocument and DOMXPath. Immoland uses Requests and Beautiful Soup with lxml. Each worker normalizes and validates records against the same draft 2020-12 schema.
+Both workers acquire the existing MySQL advisory lock for the source host before fetching. Vinci uses Guzzle and DomCrawler to read public loader data. Century 21 reads cards, details and JSON-LD with DOMDocument and DOMXPath. Immoland uses Requests and Beautiful Soup with lxml. RE/MAX reads structured search responses with HTTPX and Pydantic. Each worker normalizes and validates records against the same draft 2020-12 schema.
 
 MySQL enforces the unique source and identity key. The transaction preserves first-seen, advances last-seen and writes a snapshot on insertion or a content change. The workers emit JSON run events and persist summary counters. Their exit status reflects collection success, and listing-quality warnings can appear in a successful run.
 
