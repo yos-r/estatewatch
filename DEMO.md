@@ -281,3 +281,140 @@ make logs SOURCE=tecnocasa
 ```
 
 PHP offline passed 28 tests and 157 assertions, including five Tecnocasa parser/mapper tests, existing Vinci and Century 21 suites, and shared contract checks. PHP MySQL passed one test and 10 assertions. Python passed 80 offline and three MySQL tests, including Immoland and RE/MAX. Registry and run reporting remained available with the browser services stopped.
+
+## P0.6 local reliability lab
+
+Run from the repository root. Build the existing worker images first with `make up` on a fresh checkout. Use an ignored file to supply a generated development password.
+
+```sh
+mkdir -p var/reliability
+chmod 700 var/reliability
+(umask 077; test -f var/reliability/lab.env ||
+  printf 'ESTATEWATCH_PROXY_USER=lab\nESTATEWATCH_PROXY_PASSWORD=%s\n' "$(openssl rand -hex 16)" > var/reliability/lab.env)
+set -a
+. ./var/reliability/lab.env
+set +a
+make proxy-up
+make proxy-health
+```
+
+Direct HTTP, authenticated HTTP, missing credentials, invalid credentials and verified HTTPS CONNECT can be compared with these commands. Keep the two trust files under the ignored local directory. The local CA is supplied only for the local endpoint.
+
+```sh
+PROXY="http://127.0.0.1:${PROXY_A_PORT:-8311}"
+curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8095/health
+curl --noproxy '' -fsS --max-time 3 -x "$PROXY" \
+  -U "$ESTATEWATCH_PROXY_USER:$ESTATEWATCH_PROXY_PASSWORD" http://playground:8000/health
+curl --noproxy '' -sS --max-time 3 -x "$PROXY" -D - -o /dev/null \
+  http://playground:8000/health | grep -Ei '^HTTP|^Proxy-Authenticate'
+curl --noproxy '' -sS --max-time 3 -x "$PROXY" -U "$ESTATEWATCH_PROXY_USER:invalid" \
+  -o /dev/null -w 'HTTP=%{http_code}\n' http://playground:8000/health
+curl --noproxy '' -fsS --max-time 3 -x "$PROXY" \
+  -U "$ESTATEWATCH_PROXY_USER:$ESTATEWATCH_PROXY_PASSWORD" --cacert var/reliability/ca.pem \
+  -w '\nCONNECT=%{http_connect} origin=%{http_code} verify=%{ssl_verify_result}\n' https://tls-origin:8443/
+make proxy-logs
+```
+
+The PHP cURL equivalent can be run inside the existing worker with the development variables exported as above.
+
+```sh
+docker compose run --rm -T --no-deps -v ./var/reliability/ca.pem:/lab/ca.pem:ro php php <<'PHP'
+<?php
+$handle = curl_init('https://tls-origin:8443/');
+curl_setopt_array($handle, [
+    CURLOPT_PROXY => 'http://proxy-a:3128',
+    CURLOPT_NOPROXY => '',
+    CURLOPT_PROXYUSERPWD => getenv('ESTATEWATCH_PROXY_USER') . ':' . getenv('ESTATEWATCH_PROXY_PASSWORD'),
+    CURLOPT_CONNECTTIMEOUT_MS => 1500,
+    CURLOPT_TIMEOUT_MS => 3000,
+    CURLOPT_CAINFO => '/lab/ca.pem',
+    CURLOPT_SSL_VERIFYPEER => true,
+    CURLOPT_SSL_VERIFYHOST => 2,
+    CURLOPT_RETURNTRANSFER => true,
+]);
+if (curl_exec($handle) === false) {
+    printf("cURL failure %d\n", curl_errno($handle));
+    exit(1);
+}
+printf("CONNECT=%d origin=%d\n", curl_getinfo($handle, CURLINFO_HTTP_CONNECTCODE), curl_getinfo($handle, CURLINFO_RESPONSE_CODE));
+PHP
+```
+
+Observe an outage with `docker compose stop proxy-a`. Repeat the authenticated HTTP probe against A, then against `http://127.0.0.1:${PROXY_B_PORT:-8312}`. Restore A with `docker compose start --wait proxy-a` and check `make proxy-health`. For automated pool verification, `make test-fault` disables the local listener in front of A while a Python pool is active, then re-enables it and exercises cooldown recovery.
+
+```sh
+make fault-up
+docker compose exec -T toxiproxy /toxiproxy-cli toxic add -n manual-delay -t latency -a latency=800 origin
+docker compose run --rm -T --no-deps python python -c \
+  'import requests; requests.Session().get("http://toxiproxy:8666/health", timeout=(0.16, 0.16))'
+docker compose exec -T toxiproxy /toxiproxy-cli toxic remove -n manual-delay origin
+make test-fault
+```
+
+Run the integration groups sequentially when they share the same lab service. The browser has one Grid slot. Stop the optional services with `make proxy-down` and `make fault-down` when finished.
+
+```sh
+make test
+make test-reliability
+make test-http-lab
+make test-proxy
+make test-fault
+make test-browser-proxy
+make test-browser
+make sources
+make runs
+make listings
+make logs SOURCE=immoland
+make snapshots SOURCE=immoland
+```
+
+### Observed local outcomes
+
+| Scenario | Result |
+| --- | --- |
+| A | Local Immoland-strategy collection observed two 500s before the index succeeded, then fetched the detail. Four requests, two retries, one listing inserted and one baseline snapshot. Guzzle also recovered after two 500s. |
+| B | Guzzle and HTTPX honored a 1-second Retry-After. Recorded totals were about 1.00–1.01 seconds and one retry each. |
+| C | cURL received 407 and a Basic proxy challenge without credentials. Invalid authentication returned 407. Guzzle, Requests and HTTPX classified both HTTP and CONNECT failures as proxy authentication failures and recorded zero retries. Untrusted TLS failed verification. |
+| D | Stopping Squid A made host cURL exit 7. B still returned `ok`. Restoring A returned all three instances to healthy. In the pool test the broken route was excluded, B served the request, and a later successful probe restored A. |
+| E | Toxiproxy applied 800 ms of latency. Guzzle and Requests observed two read timeouts and one retry with a 350 ms request budget, with a few milliseconds of timer/scheduling overhead. The bandwidth run delivered 32 KiB in roughly 2.1 s at 16 KB/s using the lab toxic. Reset and listener disable/restore checks passed. |
+| F | The changed selector gave `failed / parsing_failure`. An empty envelope after prior inventory gave `failed / unexpected_empty`. The existing row, amount and hash were preserved. |
+| G | Replay discovered two occurrences of the same ID and stored one unchanged observation. One duplicate, zero snapshots, one current row. |
+| H | A price change from 300000.000 to 280000.000 updated that row and created exactly one new snapshot. PHP and Python agreed on both version hashes. |
+| I | Persistent detail failure produced a partial run with one unchanged record, one rejected detail, five total requests and two retries. A missing title also yielded a partial run. |
+| J | The 403 run was blocked after one request and zero retries. The inventory was preserved. |
+
+The Selenium document and image appeared as separate Squid `TCP_MISS/200` events. The authenticated proxy separately recorded `TCP_DENIED/407` for a browser session configured with the W3C host and port alone. The direct TLS probe reported `CONNECT=200 origin=200 verify=0`. Requests and HTTPX reused an upstream TCP connection for consecutive HTTPS requests within each client. Both DB integrations injected a failing snapshot constraint and verified rollback of the current listing amount and hash.
+
+A redacted attempt event recorded by the lab:
+
+```json
+{"message":"http_failure","context":{"run_id":"local-test","operation":"GET","url":"http://playground:8000","status":407,"attempt":1,"proxy_id":"proxy-a","category":"proxy_authentication_failure","duration_ms":1,"retry_after_seconds":null},"level_name":"WARNING"}
+```
+
+Inspect the [walkthrough](docs/learning/p0.6-reliability-and-proxies.md) and [independent exercises](docs/learning/p0.6-exercises.md).
+
+### Regression and integration results
+
+| Command | Observed local result |
+| --- | --- |
+| `make test` | PHP offline 33 tests, 176 assertions. PHP MySQL 2 tests, 15 assertions. Python offline 102 tests. Python MySQL 4 tests. |
+| `make test-reliability` | PHP 10 tests, 58 assertions. Python 30 tests. These are subsets of the offline suites. |
+| `make test-http-lab` | PHP 1 test, 9 assertions. Python 2 tests. |
+| `make test-proxy` | PHP 1 test, 21 assertions. Python 2 tests. |
+| `make test-fault` | PHP 1 test, 6 assertions. Python 2 tests. |
+| `make test-browser-proxy` | PHP 2 tests, 3 assertions, plus three fresh Squid log matches. |
+| `make test-browser` | PHP 5 tests, 69 assertions on the final run. |
+
+The browser cleanup assertions poll the Grid's session registry for up to three seconds because Grid releases a slot asynchronously after DELETE returns. In early fault experiments, deleting a latency toxic on a closed Squid connection delayed the Toxiproxy control API. The final slow-proxy test creates and deletes a short-lived listener instead. Both were local test adjustments.
+
+### Changed files by area
+
+| Area | Created or changed |
+| --- | --- |
+| Local lab and CLI | `compose.yaml`, `Makefile`, `.env.example`, `.gitignore`, `infrastructure/reliability/`, `apps/playground/router.php`, and `apps/playground/reliability.php`. |
+| PHP | Shared `Http/`, `Browser/`, `Normalization/`, `Persistence/`, `Collection.php`, Century 21 pagination and `bin/estatewatch`. Added `QualityTest.php` and `ReliabilityLabTest.php`, and extended transport, browser, hash and MySQL tests. |
+| Python | Shared Requests and HTTPX wrappers, `reliability.py`, `proxy_pool.py`, `quality.py`, contracts, config, logging, persistence and CLI. Updated Immoland pagination and RE/MAX row handling. Added reliability unit and lab suites, and extended existing HTTP, contract, RE/MAX and DB tests. |
+| Shared evidence | Extended `shared/fixtures/normalization/record.json` with price-change hashes. |
+| Documentation | `README.md`, `PROGRESS.md`, `LEARNING.md`, `INTERVIEW.md`, `LIMITATIONS.md`, `DEMO.md`, a new playground source note, walkthrough and exercise set. |
+
+The new runtime infrastructure uses a local Debian image with Squid, `apache2-utils` and cURL, Toxiproxy 2.12.0, and a standard-library Python TLS origin. Squid and Toxiproxy were inspected as ARM64 images. Local certificate generation uses OpenSSL on the host. Existing worker dependencies and the database schema required no additional packages or migration.

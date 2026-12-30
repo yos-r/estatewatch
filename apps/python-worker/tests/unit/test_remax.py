@@ -189,3 +189,15 @@ def test_client_retains_ordinary_same_origin_cookie():
         http.request("GET", "/start")
         assert decode_json(http.request("GET", "/example")) == {}
         assert "cookie" not in json.dumps(http.metrics()).lower()
+
+
+def test_adapter_retains_valid_rows_when_a_peer_is_missing_its_identity():
+    data = reply("page1.json").json()
+    data["@odata.count"] = len(data["value"])
+    del data["value"][0]["content"]["ListingKey"]
+
+    with httpx.Client(base_url="https://remax.example",
+                      transport=httpx.MockTransport(lambda _: httpx.Response(200, json=data))) as client:
+        adapter = Remax(HttpxClient(client, delay=0, retry=RetryPolicy(max_attempts=1, max_wait_seconds=0)))
+        assert len(list(adapter.discover(1, 20))) == len(data["value"]) - 1
+        assert adapter.rejections == ["invalid_search_schema:value.0.content.ListingKey"]

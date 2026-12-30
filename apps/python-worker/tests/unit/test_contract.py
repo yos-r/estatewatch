@@ -51,3 +51,17 @@ def test_shared_canonical_vector():
     assert content_hash(record) == fixture["hash"]
     with pytest.raises(ContractError, match="schema:pricing.amount"):
         contract.validate(patch_sections(record, fixture["invalid_patch"]))
+
+def test_shared_price_change_hashes():
+    fixture = json.loads((SHARED / "fixtures/normalization/record.json").read_text(encoding="utf-8"))
+    record = ListingContract().blank()
+    for section, value in fixture["patch"].items():
+        if isinstance(value, dict):
+            record[section].update(value)
+        else:
+            record[section] = value
+    for price, expected in fixture["price_hashes"].items():
+        record["pricing"]["amount"] = price
+        record["lifecycle"]["last_seen_at"] = "2026-12-30T00:00:00Z"
+        record["metadata"]["worker_language"] = "python"
+        assert content_hash(dict(reversed(list(record.items())))) == expected

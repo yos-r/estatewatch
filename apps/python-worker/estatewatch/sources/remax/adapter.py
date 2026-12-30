@@ -35,6 +35,8 @@ class Remax:
     def __init__(self, http: HttpxClient) -> None:
         self.http = http
         self.duplicates = 0
+        self.repeated_page = False
+        self.rejections: list[str] = []
 
     def discover(self, pages: int, limit: int) -> Iterator[Listing]:
         if not 1 <= pages <= 2 or not 1 <= limit <= 20:
@@ -45,15 +47,20 @@ class Remax:
         for page in range(pages):
             offset = page * page_size
             response = self.http.request("POST", SEARCH_PATH, json=search_payload(offset, page_size))
-            listings, total = parse_search(decode_json(response))
-            if not listings:
+            previous_rejections = len(self.rejections)
+            listings, total = parse_search(decode_json(response), on_reject=self.rejections.append)
+            observed = len(listings) + len(self.rejections) - previous_rejections
+            if observed == 0:
+                if offset < total:
+                    raise ParseError("inconsistent_empty_search_page")
                 return
-            if len(listings) > page_size or offset + len(listings) > total:
+            if observed > page_size or offset + observed > total:
                 raise ParseError("inconsistent_search_pagination")
 
             fingerprint = frozenset(listing.external_id for listing in listings)
-            if fingerprint in fingerprints:
+            if fingerprint and fingerprint in fingerprints:
                 self.duplicates += len(listings)
+                self.repeated_page = True
                 return
             fingerprints.add(fingerprint)
 
@@ -65,5 +72,5 @@ class Remax:
                 yield listing
                 if len(seen) >= limit:
                     return
-            if len(listings) < page_size or offset + page_size >= total:
+            if observed < page_size or offset + page_size >= total:
                 return

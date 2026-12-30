@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EstateWatch\Normalization;
 
 use DomainException;
+use GuzzleHttp\Psr7\Uri;
 use Normalizer as UnicodeNormalizer;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
@@ -47,9 +48,33 @@ final class ListingContract
                 throw new DomainException('Missing listing source ' . $key);
             }
         }
-        if ($record['title'] === null) {
+        self::identity($record['source']);
+        if (Terms::text($record['title']) === null) {
             throw new DomainException('Missing listing title');
         }
+    }
+
+    public static function identity(array $source): string
+    {
+        $url = $source['url'] ?? '';
+        try {
+            $uri = new Uri($url);
+        } catch (\InvalidArgumentException) {
+            throw new DomainException('Invalid listing source URL');
+        }
+        if (!in_array($uri->getScheme(), ['http', 'https'], true) || $uri->getHost() === '' || $uri->getUserInfo() !== ''
+            || preg_match('~[\s<>]|\\\\~', $url)) {
+            throw new DomainException('Invalid listing source URL');
+        }
+        $identifier = $source['external_id'];
+        if ($identifier !== null) {
+            if (Terms::text($identifier) === null) {
+                throw new DomainException('Invalid external listing identity');
+            }
+            return 'id:' . $identifier;
+        }
+        $uri = $uri->withFragment('')->withPath($uri->getPath() ?: '/');
+        return 'url:' . hash('sha256', (string) $uri);
     }
 
     public static function json(mixed $value): string
@@ -58,6 +83,11 @@ final class ListingContract
     }
 
     public static function hash(array $record): string
+    {
+        return hash('sha256', self::json(self::meaningful($record)));
+    }
+
+    public static function meaningful(array $record): array
     {
         unset($record['metadata'], $record['lifecycle']);
         foreach ([$record['amenities'], $record['media']['image_urls']] as $index => $values) {
@@ -70,7 +100,31 @@ final class ListingContract
                 $record['media']['image_urls'] = $values;
             }
         }
-        return hash('sha256', self::json(self::canonical($record)));
+        return self::canonical($record);
+    }
+
+    public static function changedFields(array $previous, array $current): array
+    {
+        return self::differences(self::meaningful($previous), self::meaningful($current));
+    }
+
+    private static function differences(array $previous, array $current, string $prefix = ''): array
+    {
+        $fields = [];
+        foreach (array_unique(array_merge(array_keys($previous), array_keys($current))) as $key) {
+            $old = $previous[$key] ?? null;
+            $new = $current[$key] ?? null;
+            if ($old === $new) {
+                continue;
+            }
+            $path = $prefix . $key;
+            if (is_array($old) && is_array($new) && !array_is_list($old) && !array_is_list($new)) {
+                array_push($fields, ...self::differences($old, $new, $path . '.'));
+            } else {
+                $fields[] = $path;
+            }
+        }
+        return $fields;
     }
 
     private static function canonical(mixed $value): mixed

@@ -86,8 +86,9 @@ class ListingContract:
         problem = next(self.validator.iter_errors(record), None)
         if problem:
             raise ContractError("schema:" + ".".join(map(str, problem.absolute_path)))
-        if not all((record["source"]["code"], record["source"]["url"], record["title"])):
+        if not all((record["source"]["code"], record["source"]["url"], (record["title"] or "").strip())):
             raise ContractError("missing_source_or_title")
+        identity_key(record["source"])
 
     def serialize(self, record: dict) -> dict:
         result = Listing.model_validate(record).model_dump(mode="json")
@@ -130,9 +131,11 @@ def content_hash(record: dict) -> str:
 
 
 def identity_key(source: dict) -> str:
-    if source["external_id"] is not None:
-        return "id:" + source["external_id"]
     url = absolute_url("", source["url"])
     if url is None:
         raise ContractError("invalid_identity_url")
+    if source["external_id"] is not None:
+        if not source["external_id"].strip():
+            raise ContractError("invalid_external_identity")
+        return "id:" + source["external_id"]
     return "url:" + hashlib.sha256(url.encode()).hexdigest()

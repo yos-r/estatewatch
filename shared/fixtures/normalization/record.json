@@ -12,5 +12,9 @@
   },
   "invalid_patch": {"pricing": {"amount": "1234.57"}},
   "hash": "b160feb8a7c27e7acd6f7ab63699348f9a2f47d7acec4cbe473e77a3ddecbe25",
+  "price_hashes": {
+    "300000.000": "e1d4961e365e2efca70854de30cacd390d548cdaf4d38d04784cd96d94a43cc4",
+    "280000.000": "a4c35c400ba69b5ed4a7505658c2b56b3f3716695691c35b50f0c8670308d0b1"
+  },
   "identity": "url:5299a7e05cbd26df30f995d75d19b1f72113933b347b12f06d6c59e09eda7c8b"
 }

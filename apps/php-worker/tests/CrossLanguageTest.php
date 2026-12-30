@@ -42,6 +42,15 @@ final class CrossLanguageTest extends TestCase
         $record['media']['image_urls'] = array_reverse($record['media']['image_urls']);
         $record['metadata']['worker_language'] = 'php';
         self::assertSame($fixture['hash'], ListingContract::hash($record));
+        $original = $record;
+        foreach ($fixture['price_hashes'] as $price => $hash) {
+            $record['pricing']['amount'] = $price;
+            $record['lifecycle']['last_seen_at'] = '2026-12-30T00:00:00Z';
+            $record = array_reverse($record, true);
+            self::assertSame($hash, ListingContract::hash($record));
+        }
+        self::assertSame(['pricing.amount'], ListingContract::changedFields($original, $record));
+        $record = $original;
         $this->expectException(DomainException::class);
         $contract->validate(array_replace_recursive($record, $fixture['invalid_patch']));
     }

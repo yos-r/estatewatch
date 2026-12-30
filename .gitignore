@@ -21,3 +21,8 @@ apps/python-worker/build/
 !/INTERVIEW.md
 !/LIMITATIONS.md
 !/.agents/skills/selenium-scraping/SKILL.md
+
+/var/reliability/
+!/docs/learning/p0.6-reliability-and-proxies.md
+!/docs/learning/p0.6-exercises.md
+!/docs/sources/reliability-playground.md

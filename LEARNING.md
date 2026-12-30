@@ -31,3 +31,11 @@ Compare the app shell with the JSON listing POST, then trace `value[].content` t
 - Compare remote element requests with a rendered DOM snapshot fed to DomCrawler. Use the controlled timings to distinguish startup, navigation, explicit wait, extraction and persistence costs.
 - Compare the PHP and Python clients using the same browser service and cookie profile lifetime. Use the debugging exercise to practice handling a DOM replacement.
 - [Walkthrough, measurements and independent exercises](docs/learning/p0.5-browser-automation.md)
+
+## P0.6 reliability, proxies and data quality
+
+- Trace plain forwarding and HTTPS CONNECT through the same Squid instance. Compare direct, valid, absent and invalid proxy authentication while verifying the local origin certificate.
+- Run the same transport failure in Guzzle and Python and compare elapsed, attempt and response counters. Read-timeout and job-budget semantics depend on the client.
+- Investigate a pooled route's outage and recovery before comparing it to an origin 503 or a 403. Confirm Selenium document and image traffic in independent access events.
+- Replay a local listing, change its price, and examine the hash transition and transaction rollback case. Use the quality statistics to find empty inventory, broken selectors and missing fields.
+- [Walkthrough, fifteen answered questions and five interview scenarios](docs/learning/p0.6-reliability-and-proxies.md) · [Three independent exercises and an unsolved debugging case](docs/learning/p0.6-exercises.md)

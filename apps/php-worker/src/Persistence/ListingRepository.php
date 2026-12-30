@@ -7,7 +7,6 @@ namespace EstateWatch\Persistence;
 use DateTimeImmutable;
 use DateTimeZone;
 use EstateWatch\Normalization\ListingContract;
-use GuzzleHttp\Psr7\Uri;
 use PDO;
 use Throwable;
 
@@ -18,7 +17,7 @@ final class ListingRepository
     public function save(array $record): string
     {
         $source = $record['source'];
-        $identity = $source['external_id'] !== null ? 'id:' . $source['external_id'] : $this->urlIdentity($source['url']);
+        $identity = ListingContract::identity($source);
         $hash = $record['metadata']['content_hash'];
         $amount = $record['pricing']['amount'];
         $this->database->beginTransaction();
@@ -73,10 +72,4 @@ final class ListingRepository
         return (new DateTimeImmutable($value, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.u\Z');
     }
 
-    private function urlIdentity(string $url): string
-    {
-        $uri = (new Uri($url))->withFragment('');
-        $uri = $uri->withPath($uri->getPath() ?: '/');
-        return 'url:' . hash('sha256', (string) $uri);
-    }
 }

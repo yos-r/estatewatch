@@ -21,8 +21,12 @@ final readonly class BrowserConfig
         public int $waitSeconds = 12,
         public int $pollMs = 200,
         public ?string $diagnosticsDirectory = null,
+        public ?string $proxy = null,
     ) {
         $url = parse_url($endpoint);
+        if ($proxy !== null && !preg_match('/^[a-zA-Z0-9.-]+:[0-9]{1,5}$/D', $proxy)) {
+            throw new InvalidArgumentException('ESTATEWATCH_BROWSER_PROXY must be host:port without credentials');
+        }
         if (!in_array($url['scheme'] ?? '', ['http', 'https'], true) || empty($url['host'])
             || isset($url['user']) || isset($url['query']) || isset($url['fragment'])
             || $browser !== 'chrome' || $width < 320 || $height < 240
@@ -59,6 +63,7 @@ final readonly class BrowserConfig
             waitSeconds: $integer('BROWSER_WAIT_SECONDS', 12),
             pollMs: $integer('BROWSER_POLL_MS', 200),
             diagnosticsDirectory: getenv('BROWSER_DIAGNOSTICS') === '1' ? $diagnosticsDirectory : null,
+            proxy: getenv('ESTATEWATCH_BROWSER_PROXY') ?: null,
         );
     }
 }

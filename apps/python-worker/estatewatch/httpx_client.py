@@ -1,18 +1,9 @@
-from collections import Counter
 from decimal import Decimal
-from time import monotonic, sleep
 
 import httpx
 
 from estatewatch.config import RetryPolicy
-from estatewatch.http import FetchError, retry_after_seconds
-
-_STATUS_CATEGORIES = {
-    400: "bad_request", 401: "authentication_failure", 403: "access_denied",
-    404: "not_found", 429: "rate_limit", 451: "access_denied",
-    500: "transient_server", 502: "transient_server",
-    503: "transient_server", 504: "transient_server",
-}
+from estatewatch.reliability import FetchError, RequestPolicy, network_category, proxy_failure, status_failure
 
 
 class JsonResponseError(ValueError):
@@ -38,58 +29,49 @@ def decode_json(response: httpx.Response) -> object:
 
 
 class HttpxClient:
-    def __init__(self, client: httpx.Client, *, delay: float, retry: RetryPolicy) -> None:
+    def __init__(self, client: httpx.Client, *, delay: float, retry: RetryPolicy,
+                 proxy_id=None, **timing) -> None:
         self.client = client
-        self.delay = delay
-        self.retry = retry
-        self.next_request = 0.0
-        self.statuses: Counter[int] = Counter()
-        self.requests = self.retries = self.decoded_bytes = self.request_ms = 0
+        self.proxy_id = proxy_id
+        self.policy = RequestPolicy(retry, delay, proxy_id=proxy_id, **timing)
 
     def metrics(self) -> dict:
-        return {
-            "requests": self.requests, "retries": self.retries, "statuses": dict(self.statuses),
-            "decoded_bytes": self.decoded_bytes, "request_ms": self.request_ms,
-        }
+        return self.policy.metrics()
+
+    def _attempt(self, method, url, remaining, kwargs):
+        limits = kwargs.get("timeout", self.client.timeout)
+        limits = limits if isinstance(limits, httpx.Timeout) else httpx.Timeout(limits)
+        timeout = httpx.Timeout(**{
+            name: min(value, remaining) if value is not None else remaining
+            for name, value in limits.as_dict().items()
+        })
+        try:
+            response = self.client.request(method, url, **{**kwargs, "follow_redirects": False, "timeout": timeout})
+            status = response.status_code
+            self.policy.received(status, len(response.content))
+            if response.is_success:
+                return response, None, status, None
+            return None, status_failure(status), status, response.headers.get("Retry-After")
+        except httpx.ProxyError as error:
+            failure = proxy_failure(error)
+        except httpx.TimeoutException as error:
+            categories = {
+                httpx.ConnectTimeout: "proxy_connection_failure" if self.proxy_id else "connect_timeout",
+                httpx.ReadTimeout: "read_timeout", httpx.WriteTimeout: "write_timeout", httpx.PoolTimeout: "pool_timeout",
+            }
+            failure = FetchError(categories.get(type(error), "timeout"))
+        except httpx.NetworkError as error:
+            failure = FetchError(network_category(error, proxied=bool(self.proxy_id) and isinstance(error, httpx.ConnectError)))
+        except httpx.RemoteProtocolError:
+            failure = FetchError("connection_failure")
+        except httpx.RequestError:
+            failure = FetchError("invalid_response")
+        if failure.status:
+            self.policy.received(failure.status, 0)
+        return None, failure, failure.status, None
 
     def request(self, method: str, url: str, **kwargs) -> httpx.Response:
-        # POST can be safe at the application level, but an ambiguous failure is never replayed here.
-        attempts = self.retry.max_attempts if method == "GET" else 1
-        for attempt in range(attempts):
-            sleep(max(0, self.next_request - monotonic()))
-            started = monotonic()
-            self.requests += 1
-            retry_after = 0
-            try:
-                response = self.client.request(method, url, follow_redirects=False, **kwargs)
-                self.statuses[response.status_code] += 1
-                self.decoded_bytes += len(response.content)
-                response.raise_for_status()
-                return response
-            except httpx.HTTPStatusError as error:
-                status = error.response.status_code
-                category = _STATUS_CATEGORIES.get(status, "redirect" if 300 <= status < 400 else "http_error")
-                failure = FetchError(category, status)
-                retry_after = retry_after_seconds(error.response.headers.get("Retry-After", ""))
-            except httpx.TimeoutException as error:
-                categories = {
-                    httpx.ConnectTimeout: "connect_timeout", httpx.ReadTimeout: "read_timeout",
-                    httpx.WriteTimeout: "write_timeout", httpx.PoolTimeout: "pool_timeout",
-                }
-                failure = FetchError(categories.get(type(error), "timeout"))
-            except httpx.NetworkError:
-                failure = FetchError("connection_failure")
-            except httpx.RequestError:
-                failure = FetchError("invalid_response")
-            finally:
-                finished = monotonic()
-                self.request_ms += round((finished - started) * 1000)
-                self.next_request = max(finished + self.delay, finished + retry_after)
-
-            if (
-                attempt + 1 == attempts or retry_after > self.retry.max_wait_seconds
-                or failure.category not in {"connect_timeout", "read_timeout", "connection_failure", "transient_server"}
-            ):
-                raise failure
-            self.retries += 1
-        raise AssertionError("retry policy requires at least one attempt")
+        method = method.upper()
+        absolute = str(self.client.base_url.join(url))
+        return self.policy.run(absolute, lambda remaining: self._attempt(method, url, remaining, kwargs),
+                               replayable=method in {"GET", "HEAD"}, method=method)

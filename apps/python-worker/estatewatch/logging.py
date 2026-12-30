@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from datetime import UTC, datetime
 
 
@@ -24,6 +25,6 @@ def setup_logging() -> logging.Logger:
     handler.setFormatter(JsonFormatter())
     logger = logging.getLogger("estatewatch")
     logger.handlers = [handler]
-    logger.setLevel(logging.INFO)
+    logger.setLevel(logging.DEBUG if os.getenv("ESTATEWATCH_DEBUG") == "1" else logging.INFO)
     logger.propagate = False
     return logger

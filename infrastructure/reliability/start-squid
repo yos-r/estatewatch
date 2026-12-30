@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+config=/etc/squid/squid.conf
+if [ "${SQUID_BROWSER_LAB:-}" = 1 ]; then
+    config=/etc/squid/browser.conf
+else
+    : "${ESTATEWATCH_PROXY_USER:?Supply a local proxy username}"
+    : "${ESTATEWATCH_PROXY_PASSWORD:?Supply a local proxy password}"
+    printf '%s\n' "$ESTATEWATCH_PROXY_PASSWORD" |
+        htpasswd -i -c /etc/squid/passwd "$ESTATEWATCH_PROXY_USER" >/dev/null
+    chown root:proxy /etc/squid/passwd
+    chmod 0640 /etc/squid/passwd
+fi
+exec squid -N -f "$config"

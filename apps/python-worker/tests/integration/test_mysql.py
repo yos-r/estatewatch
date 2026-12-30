@@ -7,8 +7,8 @@ from uuid import uuid4
 import pytest
 
 from estatewatch.cli import collect
-from estatewatch.contracts import ListingContract
-from estatewatch.persistence import Repository, connect
+from estatewatch.contracts import ListingContract, content_hash
+from estatewatch.persistence import PersistenceError, Repository, connect
 
 pytestmark = [
     pytest.mark.mysql,
@@ -106,3 +106,36 @@ def test_fixture_collection_and_replay(read_fixture, source, caplog):
                 if entry.getMessage() == "collection_started"
             }
             cursor.executemany("DELETE FROM scrape_runs WHERE id = %s", [(identifier,) for identifier in run_ids])
+
+
+def test_snapshot_constraint_rolls_back_listing_change():
+    code = f"test_{uuid4().hex[:10]}"
+    record = ListingContract().blank()
+    record["source"].update(code=code, external_id="fixture", url="https://fixture.test/listing")
+    record["title"] = "Fictional"
+    record["pricing"]["amount"] = "300000.000"
+    original_hash = content_hash(record)
+    record["metadata"]["content_hash"] = original_hash
+    with connect() as database, database.cursor() as cursor:
+        repository = Repository(database)
+        cursor.execute("INSERT INTO sources (code, display_name) VALUES (%s, 'Rollback fixture')", (code,))
+        try:
+            cursor.execute("""CREATE TEMPORARY TABLE listing_snapshots (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, listing_id BIGINT UNSIGNED NOT NULL,
+                seen_at DATETIME(6) NOT NULL, content_hash CHAR(64) NOT NULL,
+                amount DECIMAL(16,3), record JSON NOT NULL, CHECK (amount <> 280000.000)
+            ) ENGINE=InnoDB""")
+            assert repository.save(record) == "inserted"
+            record["pricing"]["amount"] = "280000.000"
+            record["metadata"]["content_hash"] = content_hash(record)
+            with pytest.raises(PersistenceError) as error:
+                repository.save(record)
+            assert error.value.code == 3819
+            cursor.execute("SELECT amount, content_hash FROM listings WHERE source_code=%s", (code,))
+            assert cursor.fetchone() == {"amount": Decimal("300000.000"), "content_hash": original_hash}
+            cursor.execute("SELECT amount FROM listing_snapshots")
+            assert cursor.fetchall() == [{"amount": Decimal("300000.000")}]
+        finally:
+            cursor.execute("DROP TEMPORARY TABLE IF EXISTS listing_snapshots")
+            cursor.execute("DELETE FROM listings WHERE source_code=%s", (code,))
+            cursor.execute("DELETE FROM sources WHERE code=%s", (code,))

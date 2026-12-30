@@ -39,13 +39,13 @@ logs:
 test: test-php test-db test-python test-python-db
 
 test-php:
-	$(worker) composer test -- --exclude-group mysql --exclude-group browser
+	$(worker) composer test -- --exclude-group mysql --exclude-group browser --exclude-group http_lab --exclude-group proxy_lab --exclude-group fault_lab --exclude-group browser_proxy
 
 test-db: migrate
 	$(worker) composer test -- --group mysql
 
 test-python:
-	$(run) --no-deps python python -m pytest -m 'not mysql'
+	$(run) --no-deps python python -m pytest -m 'not mysql and not http_lab and not proxy_lab and not fault_lab'
 
 test-python-db: migrate
 	$(run) -e ESTATEWATCH_TEST_MYSQL=1 python python -m pytest -m mysql
@@ -77,3 +77,59 @@ browser-python:
 
 browser-benchmark:
 	$(worker) php tests/benchmark_browser.php
+
+# Run these targets with local development credentials exported from an ignored env file.
+.PHONY: proxy-up proxy-down proxy-health proxy-logs fault-up fault-down test-reliability test-proxy test-fault test-http-lab test-browser-proxy snapshots
+
+proxy-up:
+	infrastructure/reliability/create-ca
+	docker compose up -d --build --wait proxy-a proxy-b proxy-c tls-origin
+
+proxy-down:
+	docker compose stop proxy-a proxy-b proxy-c tls-origin proxy-browser
+
+proxy-health:
+	@set -e; for svc in proxy-a proxy-b proxy-c; do 		id=$$(docker compose ps -aq "$$svc"); 		test -n "$$id"; 		state=$$(docker inspect --format '{{.State.Health.Status}}' "$$id"); 		echo "$$svc $$state"; test "$$state" = healthy; 	done
+
+proxy-logs:
+	@for svc in proxy-a proxy-b proxy-c proxy-browser; do 		if docker compose ps --status running --services | grep -qx "$$svc"; then 			echo "$$svc"; docker compose exec -T "$$svc" tail -n 30 /var/log/squid/access.log; 		fi; 	done
+
+fault-up:
+	docker compose up -d --wait toxiproxy
+
+fault-down:
+	docker compose stop toxiproxy
+
+test-reliability:
+	$(run) --no-deps php composer test -- --filter 'TransportTest|CrossLanguageTest|QualityTest'
+	$(run) --no-deps python python -m pytest tests/unit/test_http.py tests/unit/test_reliability.py
+
+test-http-lab: migrate
+	docker compose up -d --wait playground
+	$(run) --no-deps php composer test -- --group http_lab
+	$(run) -e ESTATEWATCH_TEST_HTTP_LAB=1 python python -m pytest -s -m http_lab
+
+lab_ca = -v ./var/reliability/ca.pem:/lab/ca.pem:ro
+lab_proxy = -e ESTATEWATCH_PROXY_URL=http://proxy-a:3128 -e ESTATEWATCH_PROXY_ID=proxy-a
+test-proxy: proxy-up
+	$(run) --no-deps $(lab_ca) $(lab_proxy) php composer test -- --group proxy_lab
+	$(run) --no-deps $(lab_ca) $(lab_proxy) -e ESTATEWATCH_TEST_PROXY=1 python python -m pytest -s -m proxy_lab
+
+test-fault: proxy-up fault-up
+	$(run) --no-deps php composer test -- --group fault_lab
+	$(run) --no-deps -e ESTATEWATCH_TEST_FAULT=1 python python -m pytest -s -m fault_lab
+
+test-browser-proxy: proxy-up
+	docker compose up -d --wait selenium playground proxy-browser
+	@set -e; \
+		browser_start=$$(docker compose exec -T proxy-browser sh -c 'wc -l < /var/log/squid/access.log'); \
+		auth_start=$$(docker compose exec -T proxy-a sh -c 'wc -l < /var/log/squid/access.log'); \
+		$(run) --no-deps php composer test -- --group browser_proxy; \
+		browser_log=$$(docker compose exec -T proxy-browser tail -n +$$((browser_start + 1)) /var/log/squid/access.log); \
+		printf '%s\n' "$$browser_log" | grep -E 'TCP_MISS/200 .* GET http://playground:8000/reliability/browser'; \
+		printf '%s\n' "$$browser_log" | grep -E 'TCP_MISS/200 .* GET http://playground:8000/reliability/pixel'; \
+		docker compose exec -T proxy-a tail -n +$$((auth_start + 1)) /var/log/squid/access.log | \
+			grep -E 'TCP_DENIED/407 .* GET http://playground:8000/reliability/browser'
+
+snapshots:
+	$(worker) $(cli) snapshots "$(SOURCE)"

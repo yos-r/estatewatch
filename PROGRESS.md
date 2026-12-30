@@ -61,3 +61,15 @@ Each run logged 810,405 decoded response bytes and no retries or collection erro
 - The optional Python Selenium companion extracted both expected fictional records. The controlled comparison measured 11 per-element operations in 43.07 ms versus one HTML snapshot with local parsing in 1.12 ms. The full timings and limitations are in the walkthrough.
 - The PHP playground exercise printed the initial two listings and the final four unique listings. The Selenium slot reported `session: null` after exit, and the browser suite passed again with five tests and 68 assertions.
 - [Source investigation](docs/sources/tecnocasa.md) · [Reproduction and results](DEMO.md#p05-tecnocasa-and-selenium) · [Browser walkthrough and independent exercises](docs/learning/p0.5-browser-automation.md)
+
+## P0.6 — Scraping reliability, proxies, data quality and observability
+
+**Status** Implemented and verified through local controlled integration on 2026-12-30. Ready for review.
+
+- Reviewed the existing five implemented sources and their earlier bounded live verification. Preserved their extraction strategies. The PHP Guzzle transport and Python Requests/HTTPX paths share compatible routing, classification, pacing and bounded retry semantics. RE/MAX POST remains a single attempt.
+- Verified three ARM64 Squid instances, Basic authentication, HTTP forwarding, verified TLS CONNECT, and a Docker-only browser proxy. Recorded real Squid 200 and 407 browser events. The local Python pool demonstrated sticky routing, one failover, cooldown and health-based recovery.
+- Ran A–J against fictional local pages. HTTP 500 recovered after two retries. A one-second Retry-After was honored. A 403 ended its run immediately. A structural regression and an empty collection preserved earlier records. Replay deduplicated the fictional observation and a price change wrote one new snapshot. The partial run retained one unchanged listing and reported one rejected detail.
+- PHP and Python produced identical shared SHA-256 vectors, including both fictional price versions. Each MySQL rollback test verified that a snapshot constraint failure preserved the original price and hash. JSON attempt logs omit secrets and MySQL stores the run summary.
+- Toxiproxy latency, bandwidth, reset and disabled-listener experiments passed. The 350 ms latency budget produced two timed-out attempts and one retry. The final run took 350 ms in PHP and 360 ms in Python, including timer and scheduling overhead.
+- The pool and fault topology are local experiments. W3C browser proxy authentication with the existing Chromium setup reached Squid and returned 407. The working browser path uses the restricted local browser proxy. A general circuit breaker, distributed controls and public IP rotation are outside this implementation. No P0.6 live site smoke was run.
+- Commands and observed outcomes are in the [demo](DEMO.md#p06-local-reliability-lab). The [walkthrough](docs/learning/p0.6-reliability-and-proxies.md) includes fifteen answered interview questions and five scenarios. The [independent exercises](docs/learning/p0.6-exercises.md) remain unsolved.

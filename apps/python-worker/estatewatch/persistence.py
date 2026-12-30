@@ -25,7 +25,7 @@ def connect() -> Iterator[Connection]:
             user=os.getenv("DB_USER", "estatewatch"), password=os.getenv("DB_PASSWORD", "estatewatch-local"),
             database=os.getenv("DB_NAME", "estatewatch"), charset="utf8mb4", cursorclass=DictCursor,
             connect_timeout=5, read_timeout=15, write_timeout=15, autocommit=True,
-            init_command="SET time_zone = '+00:00'",
+            init_command="SET time_zone = '+00:00', SESSION innodb_lock_wait_timeout = 5",
         )
     except pymysql.MySQLError as error:
         raise PersistenceError("database_connect", error) from None
@@ -121,6 +121,14 @@ class Repository:
         except pymysql.MySQLError as error:
             raise PersistenceError("listing_write", error) from None
         return "inserted" if inserted else "updated" if changed else "unchanged"
+
+    def has_inventory(self, source: str) -> bool:
+        try:
+            with self.database.cursor() as cursor:
+                cursor.execute("SELECT 1 FROM listings WHERE source_code = %s LIMIT 1", (source,))
+                return cursor.fetchone() is not None
+        except pymysql.MySQLError as error:
+            raise PersistenceError("inventory_read", error) from None
 
     def record_run(self, metrics: dict, started_at: datetime) -> None:
         try:

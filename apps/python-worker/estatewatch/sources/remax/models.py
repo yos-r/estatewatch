@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -7,11 +7,11 @@ NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_lengt
 ListingKey = Annotated[str, StringConstraints(pattern=r"^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")]
 
 
-class SearchResponse(BaseModel):
+class SearchEnvelope(BaseModel):
     model_config = ConfigDict(strict=True)
 
     total: int = Field(alias="@odata.count", ge=0)
-    value: list["SearchHit"]
+    value: list[Any]
 
 
 class SearchHit(BaseModel):

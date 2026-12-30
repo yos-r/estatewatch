@@ -32,6 +32,7 @@ final class Adapter implements ListingAdapter
             }
             $previous = $number;
             $result = $this->parser->index($this->transport->html($next), $next);
+            $before = count($urls);
             foreach ($result['items'] as $card) {
                 $detail = $this->inScope($entry, $card['url']);
                 if (!preg_match('~^/property/[^/]+/$~D', $detail->getPath())) {
@@ -45,6 +46,9 @@ final class Adapter implements ListingAdapter
                 }
                 $urls[$card['url']] = $card['id'];
                 yield $card;
+            }
+            if ($result['items'] !== [] && count($urls) === $before) {
+                throw new UnexpectedValueException('Century 21 pagination repeated the same listings');
             }
             $next = $result['next'];
         }

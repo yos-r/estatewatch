@@ -1,3 +1,4 @@
+from socket import gaierror
 from unittest.mock import Mock
 
 import pytest
@@ -18,12 +19,11 @@ def _response(code: int, body: bytes = b"<p>ok</p>") -> requests.Response:
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr("estatewatch.http.sleep", lambda delay: None)
+def client():
     session = requests.Session()
     session.get = Mock()
     transport = HttpClient(session, "estatewatch-test", timeout=(3, 8), delay=1,
-                           retry=RetryPolicy(max_attempts=2, max_wait_seconds=3))
+                           retry=RetryPolicy(max_attempts=2, max_wait_seconds=3), wait=lambda delay: None)
     with session:
         yield transport, session
 
@@ -41,7 +41,7 @@ def test_timeout_is_retried_with_separate_deadlines(client):
 
 
 @pytest.mark.parametrize(("status", "category"), [(401, "authentication_failure"), (403, "access_denied"),
-                                                  (429, "rate_limit"), (451, "access_denied"), (302, "redirect")])
+                                                  (451, "access_denied"), (302, "redirect")])
 def test_denied_or_redirect_not_retried(client, status, category):
     transport, session = client
     session.get.return_value = _response(status)
@@ -55,7 +55,7 @@ def test_denied_or_redirect_not_retried(client, status, category):
 def test_timeout_is_structured_and_bounded(client):
     transport, session = client
     session.get.side_effect = requests.ConnectTimeout("secret")
-    with pytest.raises(FetchError, match="^timeout$"):
+    with pytest.raises(FetchError, match="^connect_timeout$"):
         transport.html("https://example.test")
     assert session.get.call_count == 2
 
@@ -63,7 +63,7 @@ def test_timeout_is_structured_and_bounded(client):
 def test_body_read_timeout_is_classified_as_timeout(client):
     transport, session = client
     session.get.side_effect = requests.ConnectionError(ReadTimeoutError(None, None, "socket timeout"))
-    with pytest.raises(FetchError, match="^timeout$"):
+    with pytest.raises(FetchError, match="^read_timeout$"):
         transport.html("https://example.test")
 
 
@@ -84,3 +84,11 @@ def test_explicit_http_encoding(client):
     response.encoding = "iso-8859-1"
     session.get.return_value = response
     assert transport.html("https://example.test") == "<p>é</p>"
+
+
+def test_dns_failure_is_not_retried(client):
+    transport, session = client
+    session.get.side_effect = requests.ConnectionError(gaierror("sensitive library diagnostic"))
+    with pytest.raises(FetchError, match="^dns_failure$"):
+        transport.html("https://fixture.test")
+    assert session.get.call_count == 1

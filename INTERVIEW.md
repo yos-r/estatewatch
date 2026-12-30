@@ -85,3 +85,17 @@ Implement the fictional cursor parser and diagnose the controlled HTTP 200 HTML 
 ### Independent coding exercise
 
 Implement the unsolved WebDriver listing exercise and diagnose the stale-element case. [Instructions and expected behavior](docs/learning/p0.5-browser-automation.md#independent-exercises)
+
+## P0.6 reliability and proxies
+
+1. **Who resolves the destination through Squid?** The worker resolves the Squid service name. Squid resolves the allowed origin and opens the upstream socket.
+2. **Why keep the HTTP clients open?** The connection pool can reuse idle TCP and TLS connections. The session also preserves cookies within the collection.
+3. **Why did the Chromium test receive 407?** The browser session's manual W3C proxy capability provided the proxy host and port without supplying credentials to the Basic challenge.
+4. **When should a 429 be retried?** For a replay-safe operation with available attempts and enough budget to respect the server's minimum wait. An excessive delay ends the bounded run.
+5. **How can you test transaction atomicity?** Force the snapshot insertion to fail after a listing update. The rollback assertion checks for the original price, original hash and a single original snapshot.
+
+**Scenario 1.** A pool route fails at TCP connection but another responds. Explain when fallback is valid, what cooldown changes, and how a subsequent probe restores the first route.
+
+**Scenario 2.** A search returns HTTP 200 and all expected prices are null. Explain what source evidence distinguishes on-request prices from a broken parser and which data-quality counts would help.
+
+**Unsolved exercise.** Implement the bounded Python retry function and deterministic pytest cases, then compare failure semantics with the PHP transport. [Exercises and debugging case](docs/learning/p0.6-exercises.md) · [Full interview set](docs/learning/p0.6-reliability-and-proxies.md#fifteen-technical-interview-questions)

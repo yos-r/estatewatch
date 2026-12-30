@@ -1,4 +1,31 @@
 name: estatewatch
+x-squid: &squid
+  image: estatewatch-squid:local
+  environment:
+    ESTATEWATCH_PROXY_USER: ${ESTATEWATCH_PROXY_USER:-}
+    ESTATEWATCH_PROXY_PASSWORD: ${ESTATEWATCH_PROXY_PASSWORD:-}
+  depends_on:
+    playground:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - >-
+        curl -fsS --max-time 2 --noproxy '' --proxy http://127.0.0.1:3128
+        --proxy-user "$$ESTATEWATCH_PROXY_USER:$$ESTATEWATCH_PROXY_PASSWORD"
+        http://playground:8000/health | grep -qx ok
+    interval: 3s
+    timeout: 3s
+    retries: 10
+
+x-worker-proxy: &worker-proxy
+  ESTATEWATCH_PROXY_URL: ${ESTATEWATCH_PROXY_URL:-}
+  ESTATEWATCH_PROXY_USER: ${ESTATEWATCH_PROXY_USER:-}
+  ESTATEWATCH_PROXY_PASSWORD: ${ESTATEWATCH_PROXY_PASSWORD:-}
+  ESTATEWATCH_PROXY_ID: ${ESTATEWATCH_PROXY_ID:-}
+  ESTATEWATCH_CA_BUNDLE: ${ESTATEWATCH_CA_BUNDLE:-}
+  ESTATEWATCH_DEBUG: ${ESTATEWATCH_DEBUG:-}
+
 services:
   mysql:
     image: mysql:8.4
@@ -20,6 +47,7 @@ services:
       context: .
       dockerfile: apps/python-worker/Dockerfile
     environment:
+      <<: *worker-proxy
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
@@ -28,6 +56,7 @@ services:
     volumes:
       - ./apps/python-worker/estatewatch:/app/apps/python-worker/estatewatch:ro
       - ./apps/python-worker/tests:/app/apps/python-worker/tests:ro
+      - ./apps/python-worker/pyproject.toml:/app/apps/python-worker/pyproject.toml:ro
       - ./shared:/app/shared:ro
     depends_on:
       mysql:
@@ -37,10 +66,13 @@ services:
       context: .
       dockerfile: infrastructure/docker/php.Dockerfile
     environment:
+      <<: *worker-proxy
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       HTTP_USER_AGENT: ${HTTP_USER_AGENT:-EstateWatchEngine/0.1 (bounded portfolio monitor)}
       SELENIUM_URL: ${SELENIUM_URL:-http://selenium:4444}
+      HTTP_REQUEST_DELAY_MS: ${HTTP_REQUEST_DELAY_MS:-}
+      ESTATEWATCH_BROWSER_PROXY: ${ESTATEWATCH_BROWSER_PROXY:-}
       BROWSER_NAME: ${BROWSER_NAME:-}
       BROWSER_HEADLESS: ${BROWSER_HEADLESS:-}
       BROWSER_WIDTH: ${BROWSER_WIDTH:-}
@@ -82,7 +114,7 @@ services:
       retries: 12
   playground:
     image: php:8.3-cli
-    profiles: [browser]
+    profiles: [browser, proxy, fault]
     command: ["php", "-S", "0.0.0.0:8000", "/playground/router.php"]
     volumes:
       - ./apps/playground:/playground:ro
@@ -91,6 +123,60 @@ services:
       - "127.0.0.1:8095:8000"
     healthcheck:
       test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8000/health') === 'ok' ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  proxy-a:
+    <<: *squid
+    build: infrastructure/reliability
+    profiles: [proxy]
+    ports:
+      - "127.0.0.1:${PROXY_A_PORT:-8311}:3128"
+
+  proxy-b:
+    <<: *squid
+    profiles: [proxy]
+    ports:
+      - "127.0.0.1:${PROXY_B_PORT:-8312}:3128"
+  proxy-c:
+    <<: *squid
+    profiles: [proxy]
+    ports:
+      - "127.0.0.1:${PROXY_C_PORT:-8313}:3128"
+  proxy-browser:
+    <<: *squid
+    profiles: [proxy-browser]
+    environment:
+      SQUID_BROWSER_LAB: "1"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "2", "--noproxy", "", "--proxy", "http://127.0.0.1:3128", "http://playground:8000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  tls-origin:
+    image: python:3.12-slim
+    profiles: [proxy]
+    command: ["python", "/lab/tls-origin.py"]
+    volumes:
+      - ./infrastructure/reliability/tls-origin.py:/lab/tls-origin.py:ro
+      - ./var/reliability/server.pem:/certs/server.pem:ro
+      - ./var/reliability/server.key:/certs/server.key:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8443), 1).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    profiles: [fault]
+    command: ["-host", "0.0.0.0", "-config", "/lab/toxiproxy.json"]
+    volumes:
+      - ./infrastructure/reliability/toxiproxy.json:/lab/toxiproxy.json:ro
+    depends_on:
+      playground:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "list"]
       interval: 3s
       timeout: 3s
       retries: 10

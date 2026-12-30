@@ -15,7 +15,7 @@ make listings
 make runs
 ```
 
-The workers run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional Python request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
+The workers run as one-shot containers. MySQL 8.4 stays running in Compose on a private network with a named volume. Use `make down` to stop services while retaining data. Compose accepts DB passwords, a user agent and an optional HTTP request delay through `.env`. If the development volume already exists, changing the password variables alone does not change existing MySQL accounts. See [.env.example](.env.example).
 
 ### Explicit live smoke tests
 
@@ -64,3 +64,13 @@ Both workers acquire the existing MySQL advisory lock for the source host before
 MySQL enforces the unique source and identity key. The transaction preserves first-seen, advances last-seen and writes a snapshot on insertion or a content change. The workers emit JSON run events and persist summary counters. Their exit status reflects collection success, and listing-quality warnings can appear in a successful run.
 
 [Master specification](spec-p0.md) · [Progress](PROGRESS.md) · [Learning guide](LEARNING.md) · [Interview practice](INTERVIEW.md) · [Demo and test results](DEMO.md) · [Limitations](LIMITATIONS.md)
+
+## P0.6 reliability lab
+
+The HTTP workers use an explicit proxy configuration, bounded retries, per-domain pacing and redacted per-attempt events. The optional Compose lab adds three authenticated Squid instances, a verified local TLS origin, a restricted browser proxy, and Toxiproxy. Credentials are supplied through the environment. Authentication, failure scenarios, and functional verification use local services.
+
+- `make test` runs offline fixtures and MySQL tests. `make test-reliability` selects the transport, quality and canonicalization tests.
+- `make test-http-lab`, `make test-proxy`, `make test-fault` and `make test-browser-proxy` run the controlled integrations.
+- `make proxy-health` and `make proxy-logs` show lab route health and access events. `make snapshots SOURCE=immoland` displays observed changes and prices. `make logs SOURCE=immoland` displays MySQL run metrics.
+
+[Setup and measured results](DEMO.md#p06-local-reliability-lab) · [Technical walkthrough](docs/learning/p0.6-reliability-and-proxies.md) · [Unsolved exercises](docs/learning/p0.6-exercises.md)

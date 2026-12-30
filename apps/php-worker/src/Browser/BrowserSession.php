@@ -19,12 +19,27 @@ final class BrowserSession
     private ?RemoteWebDriver $driver = null;
     private ?string $diagnosticUrl = null;
     private bool $localPage = false;
+    private float $deadline = INF;
     private array $metrics = [
         'browser_sessions_created' => 0, 'browser_navigations' => 0, 'browser_waits' => 0,
         'parse_ms' => 0, 'browser_start_ms' => 0, 'browser_navigation_ms' => 0, 'browser_wait_ms' => 0,
     ];
 
     public function __construct(private readonly BrowserConfig $config) {}
+
+    public function setDeadline(float $deadline): void
+    {
+        $this->deadline = $deadline;
+    }
+
+    private function remaining(string $operation): float
+    {
+        $remaining = $this->deadline - hrtime(true) / 1e9;
+        if ($remaining < 1.0) {
+            throw new BrowserException('job_deadline', $operation);
+        }
+        return $remaining;
+    }
 
     public function start(): void
     {
@@ -44,6 +59,12 @@ final class BrowserSession
             $capabilities->setCapability('browserName', $this->config->browser);
             $capabilities->setCapability(ChromeOptions::CAPABILITY_W3C, $options);
             $capabilities->setCapability('pageLoadStrategy', 'eager');
+            if ($this->config->proxy !== null) {
+                $capabilities->setCapability('proxy', [
+                    'proxyType' => 'manual', 'httpProxy' => $this->config->proxy, 'sslProxy' => $this->config->proxy,
+                ]);
+            }
+            $this->remaining('start');
             $this->driver = RemoteWebDriver::create($this->config->endpoint, $capabilities, $this->config->connectMs, $this->config->commandMs);
             $this->metrics['browser_sessions_created']++;
             $this->driver->manage()->timeouts()->pageLoadTimeout($this->config->pageSeconds)
@@ -70,6 +91,10 @@ final class BrowserSession
         $start = hrtime(true);
         $this->metrics['browser_navigations']++;
         try {
+            $seconds = (int) min($this->config->pageSeconds, $this->remaining('navigate'));
+            if ($seconds < $this->config->pageSeconds) {
+                $this->driver()->manage()->timeouts()->pageLoadTimeout($seconds);
+            }
             $this->driver()->get($url);
             $current = $this->driver()->getCurrentURL();
             $this->localPage = parse_url($current) === $parts && in_array($parts['host'] ?? '', ['playground', 'localhost', '127.0.0.1'], true);
@@ -79,6 +104,7 @@ final class BrowserSession
                 JS);
             $category = match (true) {
                 $page['status'] === 401 => 'authentication_failure',
+                $page['status'] === 407 => 'proxy_authentication_failure',
                 $page['status'] === 429 => 'rate_limit',
                 in_array($page['status'], [403, 451], true),
                     preg_match('/^(access denied|forbidden|just a moment|request blocked|accès refusé)(?:[.!… ]*)$/iu', trim($page['title'])) === 1 => 'access_denied',
@@ -101,7 +127,7 @@ final class BrowserSession
         $start = hrtime(true);
         $this->metrics['browser_waits']++;
         try {
-            return $this->driver()->wait($this->config->waitSeconds, $this->config->pollMs)->until($condition, $description);
+            return $this->driver()->wait((int) min($this->config->waitSeconds, $this->remaining('wait')), $this->config->pollMs)->until($condition, $description);
         } catch (TimeoutException|NoSuchElementException $failure) {
             throw new BrowserException('explicit_wait_timeout', 'wait', $description, $failure);
         } catch (WebDriverException|UnexpectedResponseException $failure) {

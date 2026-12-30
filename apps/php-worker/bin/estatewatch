@@ -7,6 +7,7 @@ use EstateWatch\Browser\BrowserConfig;
 use EstateWatch\Browser\BrowserSession;
 use EstateWatch\Collection;
 use EstateWatch\Http\Transport;
+use EstateWatch\Http\ProxyConfig;
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Normalization\Terms;
 use EstateWatch\Persistence\Database;
@@ -20,7 +21,7 @@ use Monolog\Logger;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 $root = dirname(__DIR__, 3);
-$handler = new StreamHandler('php://stderr');
+$handler = new StreamHandler('php://stderr', getenv('ESTATEWATCH_DEBUG') === '1' ? Logger::DEBUG : Logger::INFO);
 $handler->setFormatter(new JsonFormatter());
 $logger = new Logger('estatewatch', [$handler]);
 $command = $argv[1] ?? 'sources';
@@ -79,6 +80,34 @@ try {
                 echo ListingContract::json($row), "\n";
             }
             break;
+        case 'snapshots':
+            $code = $argv[2] ?? '';
+            if ($code !== '' && !isset($sources[$code])) {
+                throw new InvalidArgumentException('Unknown source. See make sources.');
+            }
+            $db = Database::connect();
+            $statement = $db->prepare(
+                'SELECT l.source_code, l.external_id, s.listing_id, s.seen_at, s.content_hash, s.amount, s.record,
+                    previous.content_hash AS previous_hash, previous.amount AS previous_price,
+                    previous.record AS previous_record
+                 FROM listing_snapshots s JOIN listings l ON l.id = s.listing_id
+                 LEFT JOIN listing_snapshots previous ON previous.id = (
+                    SELECT MAX(older.id) FROM listing_snapshots older
+                    WHERE older.listing_id = s.listing_id AND older.id < s.id
+                 )'
+                 . ($code === '' ? '' : ' WHERE l.source_code = ?')
+                 . ' ORDER BY s.seen_at DESC, s.id DESC LIMIT 50'
+            );
+            $statement->execute($code === '' ? [] : [$code]);
+            foreach ($statement as $row) {
+                $row['changed_fields'] = $row['previous_record'] === null ? [] : ListingContract::changedFields(
+                    json_decode($row['previous_record'], true, flags: JSON_THROW_ON_ERROR),
+                    json_decode($row['record'], true, flags: JSON_THROW_ON_ERROR),
+                );
+                unset($row['record'], $row['previous_record']);
+                echo ListingContract::json($row), "\n";
+            }
+            break;
         case 'scrape':
             $source = $sources[$argv[2] ?? ''] ?? null;
             if (($source['implementation_status'] ?? null) === 'blocked') {
@@ -119,10 +148,19 @@ try {
                     $contract, $logger, $browser);
                 exit($collection->run($source, $pages, $listings));
             }
+            $rawDelay = getenv('HTTP_REQUEST_DELAY_MS');
+            if ($rawDelay !== false && $rawDelay !== '') {
+                $delay = filter_var($rawDelay, FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => $source['request_delay_ms'], 'max_range' => 60000]]);
+                if ($delay === false) {
+                    throw new InvalidArgumentException('HTTP_REQUEST_DELAY_MS outside allowed range');
+                }
+                $source['request_delay_ms'] = $delay;
+            }
             $http = new Transport(new Client(['headers' => [
                 'User-Agent' => getenv('HTTP_USER_AGENT') ?: 'EstateWatchEngine/0.1 (bounded portfolio monitor)',
                 'Accept' => 'text/html',
-            ], 'cookies' => true]), $source);
+            ], 'cookies' => true]), $source, ProxyConfig::environment(), getenv('ESTATEWATCH_CA_BUNDLE') ?: null);
             [$adapter, $mapper] = match ($source['code']) {
                 'vinci' => [new Vinci\Adapter(new Vinci\Parser(), $http, $source), new Vinci\Mapper($contract, $terms)],
                 'century21' => [
@@ -134,10 +172,14 @@ try {
             $collection = new Collection(Database::connect(), $http, $adapter, $mapper, $contract, $logger);
             exit($collection->run($source, $pages, $listings));
         default:
-            throw new InvalidArgumentException('Use sources, migrate, listings, runs, or scrape SOURCE.');
+            throw new InvalidArgumentException('Use sources, migrate, listings, runs, snapshots, or scrape SOURCE.');
     }
 } catch (Throwable $failure) {
     $logger->error('command_failed', ['type' => $failure::class,
-        'reason' => $failure instanceof PDOException ? 'database_failure' : $failure->getMessage()]);
+        'reason' => match (true) {
+            $failure instanceof PDOException => 'database_failure',
+            $failure instanceof InvalidArgumentException => $failure->getMessage(),
+            default => 'command_failed',
+        }]);
     exit(1);
 }

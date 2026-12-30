@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+umask 077
+dir=var/reliability
+mkdir -p "$dir"
+if [ -s "$dir/ca.pem" ] && [ -s "$dir/server.pem" ] && [ -s "$dir/server.key" ] &&
+    openssl x509 -checkend 86400 -noout -in "$dir/server.pem" >/dev/null; then
+    exit 0
+fi
+temporary=$(mktemp -d "$dir/cert.XXXXXXXX")
+trap 'rm -rf "$temporary"' EXIT
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=EstateWatch lab CA' \
+    -keyout "$temporary/ca.key" -out "$temporary/ca.pem" \
+    -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' 2>"$temporary/openssl.log"
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=tls-origin' \
+    -keyout "$temporary/server.key" -out "$temporary/server.csr" 2>>"$temporary/openssl.log"
+printf '%s\n' 'subjectAltName=DNS:tls-origin' 'extendedKeyUsage=serverAuth' > "$temporary/server.ext"
+openssl x509 -req -days 30 -in "$temporary/server.csr" -CA "$temporary/ca.pem" -CAkey "$temporary/ca.key" \
+    -CAcreateserial -extfile "$temporary/server.ext" -out "$temporary/server.pem" 2>>"$temporary/openssl.log"
+mv "$temporary/ca.pem" "$temporary/server.pem" "$temporary/server.key" "$dir/"

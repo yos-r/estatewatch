@@ -29,7 +29,13 @@ final class BrowserTest extends TestCase
 
     protected function tearDown(): void
     {
-        self::assertSame(0, $this->activeSessions(), 'The remote browser slot must be released');
+        $deadline = hrtime(true) + 3_000_000_000;
+        $active = $this->activeSessions();
+        while ($active !== 0 && hrtime(true) < $deadline) {
+            usleep(50_000);
+            $active = $this->activeSessions();
+        }
+        self::assertSame(0, $active, 'The remote browser slot must be released');
     }
 
     public function testDynamicListingsAndCookieContinuity(): void

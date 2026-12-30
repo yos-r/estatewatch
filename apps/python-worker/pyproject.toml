@@ -29,4 +29,9 @@ include = ["estatewatch*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["mysql: integration test against the local MySQL service"]
+markers = [
+    "mysql: integration test against the local MySQL service",
+    "http_lab: local playground and MySQL integration",
+    "proxy_lab: authenticated Squid and local TLS integration",
+    "fault_lab: controlled local Toxiproxy integration",
+]

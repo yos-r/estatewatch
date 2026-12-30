@@ -9,8 +9,18 @@ SHARED = Path(os.environ.get("ESTATEWATCH_SHARED", Path(__file__).resolve().pare
 
 
 class RetryPolicy(BaseModel):
-    max_attempts: int = Field(ge=1, le=3)
-    max_wait_seconds: float = Field(ge=0, le=60)
+    max_attempts: int = Field(ge=1, le=10)
+    max_wait_seconds: float = Field(ge=0, le=300)
+    initial_delay_seconds: float = Field(default=0.5, ge=0, le=60)
+    backoff_multiplier: float = Field(default=2, ge=1, le=10)
+    jitter_seconds: float = Field(default=0.25, ge=0, le=60)
+    max_elapsed_seconds: float = Field(default=300, gt=0, le=3600)
+
+
+class QualityThresholds(BaseModel):
+    min_listings: int = Field(default=0, ge=0)
+    max_missing_price_rate: float = Field(default=0.8, ge=0, le=1)
+    max_duplicate_rate: float = Field(default=0.5, ge=0, le=1)
 
 
 class Source(BaseModel):
@@ -28,6 +38,7 @@ class Source(BaseModel):
     max_pages: int = Field(ge=1)
     max_listings: int = Field(ge=1)
     retry: RetryPolicy
+    quality: QualityThresholds = Field(default_factory=QualityThresholds)
 
 
 def load_source(code: str) -> Source:

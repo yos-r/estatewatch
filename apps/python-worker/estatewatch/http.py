@@ -1,106 +1,67 @@
-from collections import Counter
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
-from time import monotonic, sleep
-
 import requests
 from urllib3.exceptions import ReadTimeoutError
 
 from estatewatch.config import RetryPolicy
-
-BLOCKED = {"authentication_failure", "access_denied", "rate_limit"}
-_TRANSIENT = {"timeout", "connection_failure", "transient_server"}
-_CATEGORIES = {
-    401: "authentication_failure", 403: "access_denied", 451: "access_denied",
-    429: "rate_limit", 500: "transient_server", 502: "transient_server",
-    503: "transient_server", 504: "transient_server",
-}
-
-
-class FetchError(RuntimeError):
-    def __init__(self, category: str, status: int | None = None) -> None:
-        super().__init__(category)
-        self.category = category
-        self.status = status
-
-
-def retry_after_seconds(header: str) -> float:
-    if header.isascii() and header.isdecimal():
-        return min(int(header[:10]), 1_000_000_000)
-    try:
-        deadline = parsedate_to_datetime(header)
-        return max(0, (deadline - datetime.now(UTC)).total_seconds())
-    except (ValueError, TypeError, OverflowError):
-        return 0
+from estatewatch.reliability import (
+    BLOCKED as BLOCKED,
+    FetchError as FetchError,
+    RequestPolicy,
+    network_category,
+    proxy_failure,
+    retry_after_seconds as retry_after_seconds,
+    status_failure,
+)
 
 
 class HttpClient:
     def __init__(
         self, session: requests.Session, user_agent: str, *, timeout: tuple[float, float],
-        delay: float, retry: RetryPolicy,
+        delay: float, retry: RetryPolicy, proxy=None, proxy_id=None, ca_bundle=None, **timing,
     ) -> None:
         self.session = session
+        self.session.trust_env = False
+        self.session.proxies = {"http": proxy, "https": proxy} if proxy else {}
+        self.session.verify = ca_bundle or True
         self.session.headers.update({"User-Agent": user_agent, "Accept": "text/html"})
         self.timeout = timeout
-        self.delay = delay
-        self.retry = retry
-        self.next_request = 0.0
-        self.requests = 0
-        self.retries = 0
-        self.statuses: Counter[int] = Counter()
-        self.decoded_bytes = 0
-        self.request_ms = 0
+        self.proxy = proxy
+        self.policy = RequestPolicy(retry, delay, proxy_id=proxy_id, **timing)
 
     def metrics(self) -> dict:
-        return {
-            "requests": self.requests, "retries": self.retries, "statuses": dict(self.statuses),
-            "decoded_bytes": self.decoded_bytes, "request_ms": self.request_ms,
-        }
+        return self.policy.metrics()
 
-    def _attempt(self, url: str, headers: dict[str, str] | None) -> tuple[FetchError, float] | str | bytes:
-        sleep(max(0, self.next_request - monotonic()))
-        started = monotonic()
-        self.requests += 1
+    def _attempt(self, url, headers, remaining):
         try:
-            with self.session.get(url, headers=headers, timeout=self.timeout, allow_redirects=False) as response:
+            timeout = tuple(min(value, remaining) for value in self.timeout)
+            with self.session.get(url, headers=headers, timeout=timeout, allow_redirects=False) as response:
                 status = response.status_code
-                self.statuses[status] += 1
-                self.decoded_bytes += len(response.content)
-                response_type = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
-                if status == 200 and response_type == "text/html" and response.content.strip():
-                    # Explicit HTTP charset wins. Otherwise lxml/Beautiful Soup can sniff the document.
-                    if "charset=" in response.headers.get("Content-Type", "").lower():
-                        return response.text
-                    return response.content
-                category = _CATEGORIES.get(status, "redirect" if 300 <= status < 400 else "invalid_response")
-                return FetchError(category, status), retry_after_seconds(response.headers.get("Retry-After", ""))
+                self.policy.received(status, len(response.content))
+                content_type = response.headers.get("Content-Type", "")
+                if status != 200:
+                    return None, status_failure(status), status, response.headers.get("Retry-After")
+                if content_type.partition(";")[0].strip().lower() != "text/html":
+                    return None, FetchError("unexpected_content_type", status), status, None
+                if not response.content.strip():
+                    return None, FetchError("invalid_response", status), status, None
+                # Without an HTTP charset the parser can sniff the encoding.
+                body = response.text if "charset=" in content_type.lower() else response.content
+                return body, None, status, None
+        except requests.exceptions.ProxyError as error:
+            failure = proxy_failure(error)
         except requests.exceptions.SSLError:
-            return FetchError("tls_failure"), 0
+            failure = FetchError("tls_failure")
+        except requests.ConnectTimeout:
+            failure = FetchError("proxy_connection_failure" if self.proxy else "connect_timeout")
         except requests.Timeout:
-            return FetchError("timeout"), 0
+            failure = FetchError("read_timeout")
         except requests.ConnectionError as error:
-            # Requests wraps a socket timeout during response-body consumption.
-            timed_out = bool(error.args and isinstance(error.args[0], ReadTimeoutError))
-            return FetchError("timeout" if timed_out else "connection_failure"), 0
+            wrapped = error.args and isinstance(error.args[0], ReadTimeoutError)
+            failure = FetchError("read_timeout" if wrapped else network_category(error, proxied=bool(self.proxy)))
         except requests.RequestException:
-            return FetchError("invalid_response"), 0
-        finally:
-            finished = monotonic()
-            self.request_ms += round((finished - started) * 1000)
-            self.next_request = finished + self.delay
+            failure = FetchError("invalid_response")
+        if failure.status:
+            self.policy.received(failure.status, 0)
+        return None, failure, failure.status, None
 
     def html(self, url: str, *, headers: dict[str, str] | None = None) -> str | bytes:
-        for attempt in range(1, self.retry.max_attempts + 1):
-            result = self._attempt(url, headers)
-            if isinstance(result, (str, bytes)):
-                return result
-            failure, retry_after = result
-            if (
-                attempt == self.retry.max_attempts or failure.category not in _TRANSIENT
-                or retry_after > self.retry.max_wait_seconds
-            ):
-                raise failure
-            self.retries += 1
-            backoff = min(self.retry.max_wait_seconds, 0.5 * 2 ** (attempt - 1))
-            self.next_request = max(self.next_request, monotonic() + max(retry_after, backoff))
-        raise AssertionError("retry policy requires at least one attempt")
+        return self.policy.run(url, lambda remaining: self._attempt(url, headers, remaining))

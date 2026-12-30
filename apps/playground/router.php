@@ -53,5 +53,9 @@ switch ($path) {
         echo '<!doctype html><title>Access denied</title><h1>Access denied</h1>';
         return;
 }
+require __DIR__ . '/reliability.php';
+if (is_string($path) && reliabilityScenario($path)) {
+    return;
+}
 http_response_code(404);
 echo '<!doctype html><title>Page not found</title>';

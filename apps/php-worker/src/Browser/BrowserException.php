@@ -20,6 +20,6 @@ final class BrowserException extends RuntimeException
 
     public function isBlocked(): bool
     {
-        return in_array($this->category, ['access_denied', 'authentication_failure', 'rate_limit'], true);
+        return in_array($this->category, ['access_denied', 'authentication_failure'], true);
     }
 }

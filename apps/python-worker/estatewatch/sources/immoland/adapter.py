@@ -14,6 +14,7 @@ class Immoland:
         self.entry = urlsplit(source.entry_point)
         self.filters = sorted(parse_qsl(self.entry.query, keep_blank_values=True))
         self.duplicates = 0
+        self.repeated_page = False
 
     def _page_number(self, url: str) -> int:
         parts = urlsplit(url)
@@ -39,6 +40,7 @@ class Immoland:
                 raise ParseError("repeated_index_page")
             previous_page = page_number
             cards, next_url = parse_index(self.fetch_html(url), url)
+            before = len(seen_ids)
             for card in cards:
                 parts = urlsplit(card.url)
                 if (parts.scheme, parts.netloc) != self.origin or parts.query:
@@ -51,6 +53,9 @@ class Immoland:
                 yield card
                 if len(seen_ids) >= max_listings:
                     return
+            if cards and len(seen_ids) == before:
+                self.repeated_page = True
+                return
             if not next_url or page_index + 1 == max_pages:
                 return
             url = next_url
