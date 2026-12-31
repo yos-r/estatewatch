@@ -1,7 +1,6 @@
 # EstateWatch
 
-EstateWatch collects property listings from six real estate sites in Tunisia. PHP and Python workers save the listings to MySQL. A web dashboard shows listings, collection runs, and job status.
-
+EstateWatch collects and tracks listings from six Tunisian real estate sites. PHP and Python workers use HTTP clients, Selenium, and Playwright, with persistent sessions and authenticated proxies that rotate between routes and fail over when a route is unavailable. RabbitMQ handles scrape jobs, cron schedules collection, and Toxiproxy supports controlled network fault testing. MySQL stores listings and price history, while structured logging and bounded retries help diagnose and recover from failures. A web dashboard brings operations into view.
 [![Dashboard demo preview](docs/media/estatewatch-dashboard.jpg)](docs/media/estatewatch-dashboard.mp4)
 
 Watch the 52second demo here https://youtu.be/cxd2H14xCBw
