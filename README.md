@@ -4,8 +4,7 @@ EstateWatch collects property listings from six real estate sites in Tunisia. PH
 
 [![Dashboard demo preview](docs/media/estatewatch-dashboard.jpg)](docs/media/estatewatch-dashboard.mp4)
 
-[▶ Watch the 52-second dashboard demo](docs/media/estatewatch-dashboard.mp4)
-
+Watch the 52second demo here https://youtu.be/cxd2H14xCBw
 ## Technology stack
 
 [![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)](apps/php-worker/composer.json)
