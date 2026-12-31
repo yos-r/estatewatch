@@ -18,6 +18,7 @@ from models import (Broker, Job, JobDetail, JobFilters, LogFilters, ManualJob, O
                     Scheduler, Source, SourceView, TimeRange)
 from operations import (broker, check_limits, probe, proxy_rows, publish, schedule_rows, scheduler, toggle_schedule,
                         update_schedule)
+from proxy_faults import FAULT_PRESETS, toxiproxy_ready
 from proxy_pools import list_pools, save_pool, source_pool_options
 from store import SOURCES, db
 
@@ -77,20 +78,29 @@ def overview(time: Annotated[TimeRange, Query()]):
 def sources(time: Annotated[TimeRange, Query()]):
     with db() as conn:
         pools = list_pools(conn)
-        return [{**source, **source_pool_options(pools, source["code"])}
-                for source in telemetry.sources(conn, time.hours)]
+        registry = [{**source, **source_pool_options(pools, source["code"])}
+                    for source in telemetry.sources(conn, time.hours)]
+    ready = any(source["proxy_pools"] for source in registry) and toxiproxy_ready()
+    presets = [{"id": key, "label": preset["label"]} for key, preset in FAULT_PRESETS.items()]
+    return [{**source, "proxy_faults": presets if source["proxy_pools"] else [],
+             "toxiproxy_ready": ready and bool(source["proxy_pools"])} for source in registry]
 
 
 @app.post("/api/sources/{code}/jobs", response_model=Receipt, status_code=202)
 def start_job(code: Source, job: ManualJob):
     check_limits(SOURCES[code], job.max_pages, job.max_listings)
+    if job.proxy_fault is not None and job.proxy_pool is None:
+        raise HTTPException(422, "Select a proxy pool for Toxiproxy fault injection")
     if job.proxy_pool is not None:
         with db() as conn:
             options = source_pool_options(list_pools(conn), code)
         if job.proxy_pool not in options["proxy_pools"]:
             raise HTTPException(422, "Proxy pool is unavailable for this source")
+    if job.proxy_fault is not None and not toxiproxy_ready():
+        raise HTTPException(503, "Toxiproxy is unavailable. Run make fault-up and try again")
     return publish(["publish", code], {**os.environ, "MAX_PAGES": str(job.max_pages),
-                                      "MAX_LISTINGS": str(job.max_listings), "PROXY_POOL": job.proxy_pool or ""})
+                                      "MAX_LISTINGS": str(job.max_listings), "PROXY_POOL": job.proxy_pool or "",
+                                      "PROXY_FAULT": job.proxy_fault or ""})
 
 
 @app.get("/api/jobs", response_model=Page[Job])

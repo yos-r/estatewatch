@@ -10,7 +10,9 @@ function SourceControls({ source, onSaved }: { source: Source; onSaved: () => vo
   const [pages, setPages] = useState(Math.min(1, source.max_pages))
   const [listings, setListings] = useState(Math.min(5, source.max_listings))
   const [pool, setPool] = useState('')
+  const [fault, setFault] = useState('')
   const selectedPool = source.proxy_pools.includes(pool) ? pool : ''
+  const faultReady = Boolean(selectedPool && source.toxiproxy_ready)
   const [receipt, setReceipt] = useState<Receipt>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -22,6 +24,7 @@ function SourceControls({ source, onSaved }: { source: Source; onSaved: () => vo
     try {
       setReceipt(await request<Receipt>(`/api/sources/${source.code}/jobs`, 'POST', {
         max_pages: pages, max_listings: listings, ...(selectedPool && { proxy_pool: selectedPool }),
+        ...(fault && { proxy_fault: fault }),
       }))
       onSaved()
     } catch (failure) {
@@ -33,13 +36,27 @@ function SourceControls({ source, onSaved }: { source: Source; onSaved: () => vo
       <label>Page limit<input type="number" min={1} max={source.max_pages} value={pages} required onChange={event => setPages(event.currentTarget.valueAsNumber)} /></label>
       <label>Listing limit<input type="number" min={1} max={source.max_listings} value={listings} required onChange={event => setListings(event.currentTarget.valueAsNumber)} /></label>
       <label>Proxy pool<select value={selectedPool} disabled={!hasPools && !hasFixturePools}
-        aria-describedby={hasPools ? undefined : 'proxy-pool-note'} onChange={event => setPool(event.target.value)}>
+        aria-describedby={hasPools ? undefined : 'proxy-pool-note'} onChange={event => {
+          setPool(event.target.value)
+          if (!event.target.value) setFault('')
+        }}>
         <option value="">Worker default</option>
         {source.proxy_pools.map(id => <option key={id} value={id}>{id}</option>)}
         {source.fixture_proxy_pools.map(id => <option key={id} value={id} disabled>{id} (fixtures only)</option>)}
       </select></label>
+      <label>Toxiproxy fault<select value={fault} disabled={!faultReady && !fault}
+        aria-describedby={faultReady ? undefined : 'proxy-fault-note'} onChange={event => setFault(event.target.value)}>
+        <option value="">None</option>
+        {source.proxy_faults.map(option => <option key={option.id} value={option.id} disabled={!faultReady}>{option.label}</option>)}
+        {fault && !source.proxy_faults.some(option => option.id === fault) &&
+          <option value={fault} disabled>{fault}</option>}
+      </select></label>
       <button className="primary" type="submit" disabled={busy || !source.enabled || source.implementation_status !== 'verified'}><Play size={14} />{busy ? 'Publishing…' : 'Publish manual job'}</button>
     </div>
+    {!faultReady && <p className="note" id="proxy-fault-note">
+      {selectedPool ? <>Start Toxiproxy with <code>make fault-up</code> to enable fault injection.</>
+        : 'Select a proxy pool to enable fault injection.'}
+    </p>}
     {!hasPools && <p className="note" id="proxy-pool-note">
       {hasFixturePools
         ? 'Local fixture pools are listed in Proxies. Live jobs require a deployment pool.'

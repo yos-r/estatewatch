@@ -11,5 +11,9 @@
   "bad identity": {"job_id": "fictional"},
   "local timestamp": {"requested_at": "2026-12-30T10:00:00+01:00"},
   "invalid date": {"requested_at": "2026-02-30T10:00:00Z"},
-  "retry": {"attempt": 2}
+  "retry": {"attempt": 2},
+  "fault without pool": {"schema_version": "1.1", "proxy_fault": "latency"},
+  "fault in legacy command": {"proxy_pool": "local-lab", "proxy_fault": "latency"},
+  "unknown fault": {"schema_version": "1.1", "proxy_pool": "local-lab", "proxy_fault": "unknown"},
+  "fault in scheduled command": {"schema_version": "1.1", "proxy_pool": "local-lab", "proxy_fault": "latency", "trigger": "schedule", "scheduled_at": "2026-12-30T10:00:00Z"}
 }

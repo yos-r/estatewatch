@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import argparse
 import logging
 import os
@@ -18,6 +18,7 @@ from estatewatch.http import FetchError, HttpClient
 from estatewatch.quality import Quality
 from estatewatch.reliability import BLOCKED, HALT, proxy_environment
 from estatewatch.httpx_client import HttpxClient, JsonResponseError
+from estatewatch.job_fault import job_fault
 from estatewatch.job_proxies import select_route
 from estatewatch.lifecycle import db_category
 from estatewatch.logging import setup_logging
@@ -221,7 +222,7 @@ def execute(
     if host is None:
         raise ValueError("missing_source_host")
     ca_bundle = os.getenv("ESTATEWATCH_CA_BUNDLE") or None
-    with (connect() if database is None else nullcontext(database)) as database: # we connect to the database and create a repository for storing the scraped data
+    with (connect() if database is None else nullcontext(database)) as database, ExitStack() as cleanup:
         if job_context and "proxy_pool" in job_context:
             route = select_route(database, job_context)
             if route is None:
@@ -229,6 +230,10 @@ def execute(
                 return {"status": "failed", "failure_category": "proxy_connection_failure"}
             proxy, proxy_id = route
             job_context = {**job_context, "proxy_id": proxy_id}
+            if "proxy_fault" in job_context:
+                proxy = cleanup.enter_context(job_fault(proxy, proxy_id, job_context, logger))
+                if proxy is None:
+                    return {"status": "failed", "failure_category": "proxy_connection_failure"}
         else:
             proxy, proxy_id = proxy_environment()
         repository = Repository(database)

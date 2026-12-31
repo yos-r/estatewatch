@@ -156,6 +156,7 @@ class Job(BaseModel):
     replay_eligible: bool
     parent_job_id: str | None
     proxy_pool: str | None
+    proxy_fault: str | None
     inserted: int | None
     updated: int | None
     unchanged: int | None
@@ -186,10 +187,17 @@ class CollectionLimits(BaseModel):
 
 PoolId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
 LocalProxyId = Literal["proxy-a", "proxy-b", "proxy-c"]
+ProxyFaultId = Literal["latency", "bandwidth", "reset"]
+
+
+class ProxyFaultOption(BaseModel):
+    id: ProxyFaultId
+    label: str
 
 
 class ManualJob(CollectionLimits):
     proxy_pool: PoolId | None = None
+    proxy_fault: ProxyFaultId | None = None
 
 
 class ScheduleChange(CollectionLimits):
@@ -256,6 +264,8 @@ class SourceView(BaseModel):
     max_listings: int
     proxy_pools: list[str] = Field(default_factory=list)
     fixture_proxy_pools: list[str] = Field(default_factory=list)
+    proxy_faults: list[ProxyFaultOption] = Field(default_factory=list)
+    toxiproxy_ready: bool = False
     listing_count: Count
     last_run_at: datetime | None
     last_status: str | None

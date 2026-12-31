@@ -123,7 +123,7 @@ METRIC_KEYS = (*COUNT_KEYS, "errors", "duplicates", "discovered", "parsed", "val
 def clean_metrics(value):
     raw = json.loads(value) if isinstance(value, str) else (value or {})
     result = {key: raw[key] for key in METRIC_KEYS if type(raw.get(key)) in (int, float)}
-    for key in ("proxy_pool", "proxy_id"):
+    for key in ("proxy_pool", "proxy_id", "proxy_fault"):
         label = raw.get(key)
         if isinstance(label, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", label):
             result[key] = label

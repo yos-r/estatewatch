@@ -83,6 +83,9 @@
     "proxy_pool": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+    },
+    "proxy_fault": {
+      "enum": ["latency", "bandwidth", "reset"]
     }
   },
   "$defs": {
@@ -99,6 +102,18 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "required": ["proxy_fault"]
+      },
+      "then": {
+        "required": ["proxy_pool"],
+        "properties": {
+          "schema_version": {"const": "1.1"},
+          "trigger": {"const": "manual"}
+        }
+      }
+    },
     {
       "if": {
         "properties": {

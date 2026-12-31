@@ -111,9 +111,11 @@ try {
             $source = Scrape::source($sources, $argv[2] ?? '', verifiedOnly: true);
             $jobs = new Jobs($root, $sources);
             $pool = getenv('PROXY_POOL');
+            $fault = getenv('PROXY_FAULT');
+            $metadata = array_filter(['proxy_pool' => $pool, 'proxy_fault' => $fault],
+                static fn($value) => $value !== false && $value !== '');
             $job = $jobs->create($source, Scrape::limit('MAX_PAGES', $source['max_pages']),
-                Scrape::limit('MAX_LISTINGS', $source['max_listings']),
-                $pool === false || $pool === '' ? [] : ['proxy_pool' => $pool]);
+                Scrape::limit('MAX_LISTINGS', $source['max_listings']), $metadata);
             $db = Database::connect();
             if (isset($job->proxy_pool)) {
                 ProxyPools::routes($job->proxy_pool, $job->source_code, $db);

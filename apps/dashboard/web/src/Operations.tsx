@@ -71,6 +71,7 @@ function JobView({ id, close, onReplay }: { id: string; close: string; onReplay:
           ['Job ID', <span className="mono">{data.id}</span>], ['Correlation ID', <span className="mono">{data.correlation_id}</span>],
           ['Source / worker', `${SOURCE_NAMES[data.source_code]} / ${data.worker_language}`], ['Trigger', data.trigger],
           ['Proxy pool', data.proxy_pool ?? 'Worker default'],
+          ['Toxiproxy fault', data.proxy_fault ?? 'None'],
           ['Execution state', <Badge value={data.state} />], ['Failure classification', data.category && label(data.category)],
           ['Requested · UTC', <span className="mono">{timestamp(data.requested_at)}</span>], ['Scheduled · UTC', <span className="mono">{timestamp(data.scheduled_at)}</span>],
           ['Last publication · UTC', <span className="mono">{timestamp(data.published_at)}</span>],

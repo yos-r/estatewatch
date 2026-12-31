@@ -6,6 +6,7 @@ namespace EstateWatch;
 
 use EstateWatch\Browser\BrowserConfig;
 use EstateWatch\Browser\BrowserSession;
+use EstateWatch\Http\JobFault;
 use EstateWatch\Http\Transport;
 use EstateWatch\Http\ProxyConfig;
 use EstateWatch\Http\ProxyPools;
@@ -59,8 +60,6 @@ final class Scrape
             $source['base_url'] = 'http://queue-fixtures-vinci:8000';
             $source['entry_point'] = $source['base_url'] . '/proprietes';
         }
-        $contract = new ListingContract($root . '/shared/schemas/listing.schema.json');
-        $terms = new Terms($root . '/shared/dictionaries/normalization.json');
         $db = $database ?? Database::connect();
         $proxy = null;
         if (isset($context['proxy_pool'])) {
@@ -71,6 +70,26 @@ final class Scrape
             }
             $context['proxy_id'] = $proxy->id;
         }
+        $fault = isset($context['proxy_fault']) ? new JobFault($context, $logger) : null;
+        try {
+            if ($fault !== null) {
+                $proxy = $fault->start($root, $proxy);
+                if ($proxy === null) {
+                    $logger->warning('toxiproxy_setup_failed', $context);
+                    return ['status' => 'failed', 'failure_category' => 'proxy_connection_failure'];
+                }
+            }
+            return self::collect($root, $source, $pages, $listings, $logger, $context, $db, $retryAfter, $proxy);
+        } finally {
+            $fault?->close();
+        }
+    }
+
+    private static function collect(string $root, array $source, int $pages, int $listings, LoggerInterface $logger,
+        array $context, \PDO $db, ?\Closure $retryAfter, ?ProxyConfig $proxy): array
+    {
+        $contract = new ListingContract($root . '/shared/schemas/listing.schema.json');
+        $terms = new Terms($root . '/shared/dictionaries/normalization.json');
         if ($source['code'] === 'tecnocasa') {
             $delayValue = getenv('BROWSER_DELAY_MS');
             $delay = $delayValue === false || $delayValue === '' ? $source['request_delay_ms']

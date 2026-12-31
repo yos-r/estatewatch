@@ -4,7 +4,32 @@ EstateWatch collects property listings from six real estate sites in Tunisia. PH
 
 [![Dashboard demo preview](docs/media/estatewatch-dashboard.jpg)](docs/media/estatewatch-dashboard.mp4)
 
-[Watch the 79-second dashboard demo](docs/media/estatewatch-dashboard.mp4)
+[▶ Watch the 52-second dashboard demo](docs/media/estatewatch-dashboard.mp4)
+
+## Technology stack
+
+[![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)](apps/php-worker/composer.json)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](apps/python-worker/pyproject.toml)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yaml)
+[![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)](compose.yaml)
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4.2-FF6600?logo=rabbitmq&logoColor=white)](compose.yaml)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=20232A)](apps/dashboard/web/package.json)
+[![Selenium](https://img.shields.io/badge/Selenium-WebDriver-43B02A?logo=selenium&logoColor=white)](apps/php-worker/composer.json)
+[![Playwright](https://img.shields.io/badge/Playwright-1.57-2EAD33?logo=playwright&logoColor=white)](apps/python-worker/pyproject.toml)
+
+| Area | Technologies and project experience |
+| --- | --- |
+| Scraping in PHP | PHP 8.3, Guzzle over cURL, Symfony DomCrawler, CSS selectors, XPath, DOM and JSON-LD parsing |
+| Scraping in Python | Python 3.12, Requests, HTTPX, Beautiful Soup, lxml, JSON APIs and Playwright |
+| Browser automation | Selenium Remote WebDriver with Chromium for JavaScript-rendered pages; Playwright with Chromium |
+| HTTP and sessions | Headers, cookies, redirects, timeouts, TLS verification, request inspection, bounded pagination and source-specific public APIs |
+| Proxy operations | Authenticated Squid routes, ordered pool rotation, persistent job assignment, TCP preflight, failover and Toxiproxy fault injection |
+| Storage and queues | MySQL 8.4, transactional listing and snapshot writes, duplicate handling, RabbitMQ and durable job lifecycle |
+| Dashboard | React 19, TypeScript, Vite and FastAPI |
+| Reliability | Bounded retries, Retry-After, error classification, structured logs, PHPUnit, pytest and fixture integration tests |
+| Operations and collaboration | Docker Compose, Linux containers, Make and Bash workflows, UTC cron scheduling, Git |
+
+Implementation and test details are linked from [PHP dependencies](apps/php-worker/composer.json), [Python dependencies](apps/python-worker/pyproject.toml), [the dashboard](apps/dashboard/web/package.json), and [the local reliability demo](DEMO.md).
 
 ## What it does
 
@@ -57,6 +82,8 @@ make jobs SOURCE=remax
 ```
 
 The publish command puts the job on RabbitMQ. A running worker must consume it. Start both source workers with `ESTATEWATCH_QUEUE_LIVE=1 make workers-up`, or run one in the foreground with `ESTATEWATCH_QUEUE_LIVE=1 make worker-php` or `ESTATEWATCH_QUEUE_LIVE=1 make worker-python`. Stop background workers with `make workers-down`.
+
+To test a manual job with a network fault, run `make fault-up` and open **Sources → Bounded collection**. Choose an available **Proxy pool**, then pick latency, bandwidth limiting, or connection reset under **Toxiproxy fault**. The worker applies the preset to the selected route for each automatic attempt. **Job details** shows the chosen fault. Use `make fault-down` after fault-enabled jobs finish.
 
 ## Run a source from the command line
 

@@ -28,6 +28,9 @@ final class Delivery
             if (isset($job->proxy_pool)) {
                 $context['proxy_pool'] = $job->proxy_pool;
             }
+            if (isset($job->proxy_fault)) {
+                $context['proxy_fault'] = $job->proxy_fault;
+            }
             if ($job->worker_language !== 'php' || $context['routing_key'] !== 'scrape.php') {
                 throw new InvalidArgumentException('delivery_route_mismatch');
             }

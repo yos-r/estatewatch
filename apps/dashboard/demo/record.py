@@ -123,7 +123,22 @@ def walkthrough(tour: Tour):
     tour.chapter_start("Source management", "Review the source scope, worker technology and verified collection strategy.")
     tour.point_to("Source registry", 1.1)
     tour.caption("Bounded collection", "A manual run publishes a bounded command to RabbitMQ for the appropriate worker.")
-    tour.point_to("Bounded collection", 2.3)
+    tour.point_to("Bounded collection", 1.0)
+    pool = page.get_by_role("combobox", name="Proxy pool", exact=True)
+    eligible_pools = pool.locator("option:not([disabled])").evaluate_all(
+        "options => options.map(option => option.value).filter(Boolean)"
+    )
+    if eligible_pools:
+        pool.select_option(eligible_pools[0])
+        fault = page.get_by_role("combobox", name="Toxiproxy fault", exact=True)
+        fault.wait_for(state="visible")
+        if page.locator("option[value=latency]:not([disabled])").count():
+            fault.select_option("latency")
+        tour.caption("Manual fault injection", "Pair a proxy pool with an optional latency, bandwidth, or connection reset preset.")
+        tour.move_to(pool)
+        tour.wait(0.6)
+        tour.move_to(fault)
+        tour.wait(2.0)
 
     tour.navigate("Listings")
     tour.ready("Listings", "Collected listings")

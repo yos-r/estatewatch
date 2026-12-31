@@ -1,0 +1,17 @@
+{
+  "latency": {
+    "label": "Latency · 800 ms",
+    "type": "latency",
+    "attributes": {"latency": 800}
+  },
+  "bandwidth": {
+    "label": "Bandwidth · 32 KB/s",
+    "type": "bandwidth",
+    "attributes": {"rate": 32}
+  },
+  "reset": {
+    "label": "Reset connections",
+    "type": "reset_peer",
+    "attributes": {"timeout": 0}
+  }
+}

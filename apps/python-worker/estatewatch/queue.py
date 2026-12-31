@@ -148,8 +148,7 @@ def work_delivery(payload, logger, execute):
             raise InvalidJob("message_too_large")
         job, _ = jobs.decode(body, check_source=False)
         context.update({key: job[key] for key in ("job_id", "correlation_id", "source_code", "requested_at", "attempt")})
-        if "proxy_pool" in job:
-            context["proxy_pool"] = job["proxy_pool"]
+        context.update({key: job[key] for key in ("proxy_pool", "proxy_fault") if key in job})
         if job["worker_language"] != "python" or context["routing_key"] != "scrape.python":
             raise InvalidJob("delivery_route_mismatch")
         if "scheduled_at" in job and context["published_at"] is not None:

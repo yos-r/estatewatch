@@ -130,7 +130,8 @@ JOB_TABLE = "scrape_jobs j LEFT JOIN scrape_job_state s ON s.job_id = j.id"
 JOB_SELECT = """j.id, j.source_code, j.worker_language, j.correlation_id, j.requested_at,
     COALESCE(s.state, 'legacy') AS state, s.attempt, s.max_attempts, s.category, s.scheduled_at, s.published_at,
     s.consumed_at, s.started_at, s.finished_at, s.next_at, s.dispatch, s.parent_job_id,
-    JSON_VALUE(j.command, '$.trigger') AS `trigger`, JSON_VALUE(j.command, '$.proxy_pool') AS proxy_pool"""
+    JSON_VALUE(j.command, '$.trigger') AS `trigger`, JSON_VALUE(j.command, '$.proxy_pool') AS proxy_pool,
+    JSON_VALUE(j.command, '$.proxy_fault') AS proxy_fault"""
 ATTEMPT_STATS = ", ".join(f"SUM({metric(key)}) AS {key}" for key in COUNT_KEYS)
 
 
