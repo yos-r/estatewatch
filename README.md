@@ -104,7 +104,7 @@ make runs SOURCE=remax
 | Start and check RabbitMQ | `make broker-up` · `make broker-health` |
 | Publish a bounded RabbitMQ job | `make publish SOURCE=remax MAX_PAGES=1 MAX_LISTINGS=3` |
 | Check queue and job status | `make queues` · `make jobs SOURCE=remax` |
-| Start or stop background workers | `ESTATEWATCH_QUEUE_LIVE=1 make workers-up` · `make workers-down` |
+| Start, check, or stop background workers | `ESTATEWATCH_QUEUE_LIVE=1 make workers-up` · `make workers-status` · `make workers-down` |
 | Collect a bounded sample | `make scrape SOURCE=immoland MAX_PAGES=1 MAX_LISTINGS=3` |
 | View recent listings | `make listings` |
 | View recent runs | `make runs` |

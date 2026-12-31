@@ -162,7 +162,7 @@ jobs:
 test-queue:
 	python3 infrastructure/queue/test_queue.py
 
-.PHONY: scheduler-up scheduler-down scheduler-status schedule-due schedule-dry-run workers-up workers-down failed-jobs inspect-job replay-job recover-stale-jobs test-scheduler test-job-recovery
+.PHONY: scheduler-up scheduler-down scheduler-status schedule-due schedule-dry-run workers-up workers-down workers-status failed-jobs inspect-job replay-job recover-stale-jobs test-scheduler test-job-recovery
 
 scheduler-up: broker-up migrate
 	docker compose up -d scheduler
@@ -184,6 +184,9 @@ workers-up: broker-up migrate
 
 workers-down:
 	docker compose stop php-consumer python-consumer
+
+workers-status:
+	docker compose ps -a php-consumer python-consumer
 
 failed-jobs:
 	$(worker) $(cli) failed-jobs "$(SOURCE)"
