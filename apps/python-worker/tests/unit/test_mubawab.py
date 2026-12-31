@@ -120,10 +120,25 @@ def test_live_maps_observed_shape():
         live_detail('<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">Autre lieu</h3>', card)
 
 
-def test_live_detail_unverified_location_keeps_a_distinct_failure_category():
+@pytest.mark.parametrize("label", [
+    "Les Berges Du Lac 2 à Tunis",
+    "Tunis Ville à Tunis",
+    "La Perle du Lac 1 à Tunis",
+])
+def test_live_detail_accepts_each_verified_town(label):
+    source = load_source("mubawab")
+    card = live_card('<h2 class="listingTit"><a href="/fr/a/1001/annonce">Appartement à vendre</a></h2>',
+                     source.entry_point)
+    assert card is not None
+    detail = live_detail(f'<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">{label}</h3>', card)
+    assert detail.fields["raw_location"] == label
+
+
+@pytest.mark.parametrize("label", ["La Perle du Lac 2 à Tunis", "La Marsa à La Marsa", ""])
+def test_live_detail_unverified_location_keeps_a_distinct_failure_category(label):
     from estatewatch.cli import classify_failure
 
     with pytest.raises(ParseError) as failure:
-        live_detail('<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">Tunis Ville à Tunis</h3>', None)
+        live_detail(f'<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">{label}</h3>', None)
     assert classify_failure(failure.value) == "detail_location_not_verified_in_scope"
     assert classify_failure(ParseError("detail_sale_scope_unconfirmed")) == "parsing_failure"

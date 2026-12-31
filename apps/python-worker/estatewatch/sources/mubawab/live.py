@@ -12,7 +12,13 @@ from estatewatch.sources.mubawab.parser import ENTRY_PATH, Card, Detail, ParseEr
 ORIGIN = "https://www.mubawab.tn"
 INDEX = "#adList"
 LIVE_CARD = ".listingBox"
-TOWNS = [74639, 76008, 95367]
+VERIFIED_TOWNS = {
+    74639: "les berges du lac 2 à tunis",
+    76008: "tunis ville à tunis",
+    95367: "la perle du lac 1 à tunis",
+}
+TOWNS = list(VERIFIED_TOWNS)
+DETAIL_LOCATIONS = frozenset(VERIFIED_TOWNS.values())
 DETAIL_ROUTE = re.compile(r"^/fr/a/([0-9]+)/[^/]+$")
 SALE = re.compile(r"\b(?:à vendre|a vendre|en vente)\b")
 RENTAL = re.compile(r"\b(?:à louer|a louer|location|en location)\b")
@@ -64,7 +70,7 @@ def live_detail(html, card):
     if price := price_label(value(detail, "h3.orangeTit")):
         fields["price"] = price
     location = value(detail, "h3.greyTit")
-    if key(location) != "les berges du lac 2 à tunis":
+    if key(location) not in DETAIL_LOCATIONS:
         raise ParseError("detail_location_not_verified_in_scope")
     fields["raw_location"] = location
     for feature in detail.select(".adDetailFeature"):

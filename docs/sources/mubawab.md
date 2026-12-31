@@ -12,7 +12,13 @@ On 2026-12-31 the wildcard rules still disallowed colon-bearing paths, and secti
 
 After deployment, the Python consumer validated the pooled source and Chromium fetched the site's crawler rules through authenticated proxy B with HTTP 200. Playwright verified that the running dashboard offers `live-abc` for Mubawab. This check measured connectivity and configuration.
 
-The result heading displayed **Les Berges Du Lac 2, Tunis (et 2 autres lieux)**. The hidden `#townIds` value contained `[74639, 76008, 95367]` on both inspected pages. The full ID-to-location mapping and the other two filter labels remain unverified. All three collected details displayed **Les Berges Du Lac 2 à Tunis**.
+The combined result heading displays **Les Berges Du Lac 2, Tunis (et 2 autres lieux)**. The hidden `#townIds` value is `[74639, 76008, 95367]`. A read-only inspection on 2026-12-31 narrowed the sale search to each selected ID individually and confirmed that each response echoed only that ID in `#townIds`. Its heading verified the filter label.
+
+| ID | Sale search heading label | Accepted detail location |
+| --- | --- | --- |
+| 74639 | Les Berges Du Lac 2, Tunis | Les Berges Du Lac 2 à Tunis |
+| 76008 | Tunis Ville, Tunis | Tunis Ville à Tunis |
+| 95367 | La Perle du Lac 1, Tunis | La Perle du Lac 1 à Tunis |
 
 ## Observed live contract
 
@@ -27,9 +33,11 @@ The result heading displayed **Les Berges Du Lac 2, Tunis (et 2 autres lieux)**.
 | Network and structured metadata | The browser observed document, script, style, font, image and fetch responses. The initial index had no JSON-LD and one inspected detail had a JSON-LD block. No listing API has been verified. The adapter uses the browser DOM. |
 | Other states | No challenge appeared during the successful sample. Consent behavior and a valid live empty state remain unverified. |
 
-The parser maps the visible price and the phrase *Prix à consulter*, a category when the title explicitly starts with one, room and bathroom counts, generic area as raw evidence, the display location as a raw label and public image URLs. Description, advertiser/contact details, geographic hierarchy, coordinates, timestamps, and specific area categories stay unset. The collector excludes rows without explicit sale wording or without the verified Les Berges Du Lac 2 à Tunis detail label. This can omit valid sales in the two other selected locations until their labels are verified.
+The parser maps the visible price and the phrase *Prix à consulter*, a category when the title explicitly starts with one, room and bathroom counts, generic area as raw evidence, the display location as a raw label and public image URLs. Description, advertiser/contact details, geographic hierarchy, coordinates, timestamps, and specific area categories stay unset. The collector requires explicit sale wording and one of the three verified detail location labels.
 
 Run `e4f6f541b5c2458d80961761c20d782b` was partial after two inserts and nine unchanged observations. A bounded read-only replay matched the listing between the third and fifth logged IDs to `8062640`. The result card showed Tunis Ville, Tunis and the detail showed Tunis Ville à Tunis. The index still exposed the three selected IDs with no verified mapping from Tunis Ville to an ID. The run's rejection is a location scope check. Subsequent Python attempts report `detail_location_not_verified_in_scope` and include the source listing ID in the rejection log.
+
+Run `cc8628cf05d0463087f930943e46ced3` logged location rejections for `8062640`, `8448304`, and `8133182`. A read-only replay verified sale wording on each detail and found **Tunis Ville à Tunis**, **La Perle du Lac 1 à Tunis**, and **Tunis Ville à Tunis**, respectively. The updated parser accepts all three labels in the table. The combined search URL, pagination and listing limits are unchanged.
 
 The first run discovered, validated and inserted three listings and created three initial snapshots. The run ID was `f965fcfa81144c03b68e35bf5a5688f4`. All three amounts were null with `price_on_request=true`. A one-record CLI replay returned one unchanged listing and added no snapshot.
 

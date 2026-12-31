@@ -145,7 +145,7 @@
     "display_name": "Mubawab Tunisia",
     "base_url": "https://www.mubawab.tn",
     "entry_point": "https://www.mubawab.tn/fr/cc/immobilier-a-vendre:tw:74639,76008,95367",
-    "scope": "Sales filtered by the supplied opaque location IDs 74639,76008,95367",
+    "scope": "Sales in Les Berges Du Lac 2, Tunis Ville, and La Perle du Lac 1, Tunis",
     "worker_language": "python",
     "extraction_strategy": "browser",
     "enabled": true,
