@@ -196,10 +196,10 @@ def probe(name):
     try:
         proxy = httpx.Proxy(f"http://{name}:3128", auth=auth)
         with httpx.Client(proxy=proxy, timeout=3.0, trust_env=False, follow_redirects=False) as client:
-            response = client.get("http://playground:8000/health")
+            response = client.get("http://www.tecnocasa.tn/", follow_redirects=False)
         if response.status_code == 407:
             health, authentication = "authentication_failed", ("rejected" if auth else "required")
-        elif response.status_code == 200 and response.text == "ok":
+        elif response.status_code < 500:
             health = "healthy"
             if auth:
                 authentication = "accepted"

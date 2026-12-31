@@ -15,7 +15,7 @@ const NAV = [
   { id: 'jobs', name: 'Jobs', icon: Workflow, description: 'Publication, execution attempts and failed-job recovery.' },
   { id: 'scheduler', name: 'Scheduler', icon: CalendarClock, description: 'Cron configuration and observed scheduling outcomes.' },
   { id: 'broker', name: 'Workers & queues', icon: Server, description: 'Queue depth and active consumers from RabbitMQ.' },
-  { id: 'proxies', name: 'Proxies', icon: Network, description: 'Connectivity checks for local playground routes.' },
+  { id: 'proxies', name: 'Proxies', icon: Network, description: 'Connectivity checks for configured proxy routes.' },
   { id: 'logs', name: 'Logs', icon: FileText, description: 'Structured events from persisted runs and attempts.' },
   { id: 'quality', name: 'Data quality', icon: ScanLine, description: 'Field completeness, anomalous runs and observed changes.' },
 ] as const

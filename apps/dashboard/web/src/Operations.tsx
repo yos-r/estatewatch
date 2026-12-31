@@ -144,7 +144,7 @@ export function Proxies() {
     } finally { setBusy('') }
   }
   return <>
-    <Notice>Probes route through the configured local Squid service to the EstateWatch playground. Public egress IP rotation is unverified. Probe counts and latency cover this dashboard process.</Notice>
+    <Notice>Probes check whether each configured Squid route can reach Tecnocasa. Probe counts and latency cover this dashboard process.</Notice>
     {error && <Notice error>{error}</Notice>}
     <ProxyPools />
     <Panel title="Local proxy routes">

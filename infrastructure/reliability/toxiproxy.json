@@ -1,4 +1,3 @@
 [
-  {"name":"origin","listen":"0.0.0.0:8666","upstream":"playground:8000","enabled":true},
   {"name":"squid-a","listen":"0.0.0.0:8667","upstream":"proxy-a:3128","enabled":true}
 ]

@@ -1,9 +1,0 @@
-services:
-  playground:
-    ports: !reset []
-  proxy-a:
-    ports: !reset []
-  proxy-b:
-    ports: !reset []
-  proxy-c:
-    ports: !reset []

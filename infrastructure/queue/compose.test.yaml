@@ -10,7 +10,6 @@ services:
     volumes:
       - ./infrastructure/queue/fixtures.php:/lab/fixtures.php:ro
       - ./shared/fixtures:/fixtures:ro
-      - ./apps/playground:/playground:ro
     networks:
       default:
         aliases: [queue-fixtures-vinci, queue-fixtures-immoland, queue-fixtures-mubawab]
