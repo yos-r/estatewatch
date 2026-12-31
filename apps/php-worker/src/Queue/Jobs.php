@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EstateWatch\Queue;
 
 use DateTimeImmutable;
+use EstateWatch\Http\ProxyPools;
 use EstateWatch\Scrape;
 use InvalidArgumentException;
 use JsonException;
@@ -85,6 +86,12 @@ final class Jobs
         }
         if ($job->limits->max_pages > $source['max_pages'] || $job->limits->max_listings > $source['max_listings']) {
             throw new InvalidArgumentException('limits_exceed_source_scope');
+        }
+        if (isset($job->proxy_pool) && $source['code'] === 'tecnocasa' && $job->proxy_pool !== ProxyPools::LIVE_POOL) {
+            throw new InvalidArgumentException('source_proxy_pool_unsupported');
+        }
+        if (($job->proxy_pool ?? null) === 'local-lab' && getenv('ESTATEWATCH_FIXTURES') !== '1') {
+            throw new InvalidArgumentException('fixture_proxy_pool_requires_fixture_mode');
         }
         if (getenv('ESTATEWATCH_FIXTURES') === '1' && !in_array($job->source_code, ['vinci', 'immoland', 'mubawab'], true)) {
             throw new InvalidArgumentException('no_local_fixture_for_source');

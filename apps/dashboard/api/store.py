@@ -29,6 +29,7 @@ SAFE_CODES = set(TOPOLOGY["retryable"]) | set("""
     browser_start_failed browser_command_timeout page_timeout request_failed target_closed
     unexpected_status unprocessable_entity url_not_allowed browser_crashed challenge_detected
     no_local_fixture_for_source unsupported_source source_worker_mismatch source_schedule_invalid
+    fixture_proxy_pool_requires_fixture_mode source_proxy_pool_unsupported detail_location_not_verified_in_scope
 """.split())
 
 
@@ -122,6 +123,10 @@ METRIC_KEYS = (*COUNT_KEYS, "errors", "duplicates", "discovered", "parsed", "val
 def clean_metrics(value):
     raw = json.loads(value) if isinstance(value, str) else (value or {})
     result = {key: raw[key] for key in METRIC_KEYS if type(raw.get(key)) in (int, float)}
+    for key in ("proxy_pool", "proxy_id"):
+        label = raw.get(key)
+        if isinstance(label, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", label):
+            result[key] = label
     for key in ("statuses", "error_categories", "missing_fields"):
         mapping = raw.get(key)
         if isinstance(mapping, dict):

@@ -4,6 +4,8 @@ Investigation on 2026-12-29 used direct HTTP GET requests against the supplied [
 
 The [robots file](https://www.immoland.tn/robots.txt) returned HTTP 200, `text/plain; charset=UTF-8`, with `Allow: /` and disallows for `/application/` and `/vendor/` under `User-agent: *`. No terms link was visible in the inspected navigation/footer, and a site-restricted terms search returned no results. The footer reserved copyright and offered cookie settings. The sampled GET pages required no login or challenge. Requests are sequential, separated by at least one second by default. Scope excludes forms, favorite/compare endpoints, image downloads and blocked routes. The worker stops on 401, 403, 429 or 451 and declines redirects.
 
+On 2026-12-31 the robots file again returned HTTP 200 with the same disallows. The optional `live-abc` job pool forwards authenticated HTTPS CONNECT to `www.immoland.tn:443`. The search parameters and request bounds are unchanged.
+
 | Probe | Result |
 | --- | --- |
 | Supplied search | HTTP 200, `text/html; charset=UTF-8`, 99,724 bytes, 12 cards |

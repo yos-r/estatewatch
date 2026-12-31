@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, ChevronDown, Filter, Radio, RefreshCw, RotateCcw } from 'lucide-react'
 import type { Broker, Job, JobDetail, Page, Proxy, Quality as QualityData, Receipt, RunEvent } from './types'
+import { ProxyPools } from './ProxyPools'
 import { Badge, Empty, External, Fields, Json, Notice, Pager, Panel, ResourceView, SOURCE_NAMES, SourceSelect, Table,
   label, ms, number, percent, query, request, timestamp, useResource } from './ui'
 
@@ -69,6 +70,7 @@ function JobView({ id, close, onReplay }: { id: string; close: string; onReplay:
         <Fields items={[
           ['Job ID', <span className="mono">{data.id}</span>], ['Correlation ID', <span className="mono">{data.correlation_id}</span>],
           ['Source / worker', `${SOURCE_NAMES[data.source_code]} / ${data.worker_language}`], ['Trigger', data.trigger],
+          ['Proxy pool', data.proxy_pool ?? 'Worker default'],
           ['Execution state', <Badge value={data.state} />], ['Failure classification', data.category && label(data.category)],
           ['Requested · UTC', <span className="mono">{timestamp(data.requested_at)}</span>], ['Scheduled · UTC', <span className="mono">{timestamp(data.scheduled_at)}</span>],
           ['Last publication · UTC', <span className="mono">{timestamp(data.published_at)}</span>],
@@ -86,10 +88,11 @@ function JobView({ id, close, onReplay }: { id: string; close: string; onReplay:
         {receipt && <Notice>Replay publication <Badge value={receipt.outcome} /> · <a className="mono" href={jobLink(receipt.job_id)}>{receipt.job_id}</a></Notice>}
         {error && <Notice error>{error}</Notice>}
       </div>
-      {data.attempts_detail.length ? <Table columns={['Attempt', 'Run ID', 'Started · UTC', 'Finished · UTC', 'Outcome', 'Classification', 'Diagnostics']}>
+      {data.attempts_detail.length ? <Table columns={['Attempt', 'Run ID', 'Started · UTC', 'Finished · UTC', 'Proxy route', 'Outcome', 'Classification', 'Diagnostics']}>
         {data.attempts_detail.map(item => <tr key={item.attempt}>
           <td className="mono">{item.attempt}</td><td className="mono">{item.run_id}</td>
           <td className="mono">{timestamp(item.started_at)}</td><td className="mono">{timestamp(item.finished_at)}</td>
+          <td className="mono">{typeof item.metrics.proxy_id === 'string' ? item.metrics.proxy_id : '—'}</td>
           <td><Badge value={item.outcome} /></td><td>{item.category ? label(item.category) : '—'}</td>
           <td><details><summary>Run details</summary><Json value={{ ...item.metrics, artifacts: item.artifacts, retry_not_before: item.retry_not_before }} /></details></td>
         </tr>)}</Table> : <Empty>No execution attempts have been recorded.</Empty>}
@@ -142,6 +145,7 @@ export function Proxies() {
   return <>
     <Notice>Probes route through the configured local Squid service to the EstateWatch playground. Public egress IP rotation is unverified. Probe counts and latency cover this dashboard process.</Notice>
     {error && <Notice error>{error}</Notice>}
+    <ProxyPools />
     <Panel title="Local proxy routes">
       <ResourceView value={response}>{data => <Table columns={['Proxy ID', 'Endpoint', 'Health', 'Authentication', 'Avg. probe', 'Success / failure', 'Consec. failures', 'Cooldown until · UTC', 'Last check · UTC', 'Action']}>
         {data.map(item => <tr key={item.id}>

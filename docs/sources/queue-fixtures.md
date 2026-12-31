@@ -13,3 +13,15 @@ Only the fixture Compose overlay sets fixture mode. It selects two fixed Docker 
 ## P1.2 scheduling and recovery lab
 
 The fixture project enables an every-minute UTC schedule for Vinci and retains the one-page, one-listing scheduled bound. The runner changes a local mode file in the disposable fixture container to return HTTP 503, HTTP 429 with Retry-After, changed HTML or HTTP 403. Faults operate only on the existing index routes. PHP and Python reuse the existing parsers and fixture mappings. The delayed Vinci detail remains available to test overlap, an interrupted scrape and grace-period shutdown. There are no public source requests. [Autonomous execution reproductions](../../DEMO.md#p12-autonomous-execution-fixture-lab)
+
+## P1.5 queued proxy pool lab
+
+Authenticated Squid on A, B and C allows HTTP forwarding on port 8000 to the three existing queue fixture aliases for Vinci, Immoland and Mubawab. Squid's existing default denial and HTTPS fixture restrictions apply to other destinations. This lab reuses the entry, parser and pagination bounds above. Its pool uses the same Docker network for each route and public egress is outside the experiment. [Proxy pool reproduction](../../DEMO.md#publish-a-job-with-a-proxy-pool)
+
+### Live pool routing verification
+
+Migration 007 seeds `live-abc` in A → B → C order. The six configured domains are recorded in `shared/source-configs/live-proxy-sources.json`. Squid allows authenticated CONNECT to those domains on port 443. Its Docker-only WebDriver port permits live CONNECT to Tecnocasa and HTTP traffic to the local browser fixture. Mubawab was added after the operator confirmed permission for collection. [Mubawab access and scope](mubawab.md#access-and-scope)
+
+`make test-php test-python` passed 39 PHP tests with 230 assertions and 144 Python tests. `npm run build --prefix apps/dashboard/web` passed. The deployed workers fetched `robots.txt` via Squid with verified TLS and HTTP 200 for each of the five live destinations. Both listener ports returned HTTP 403 for an unlisted host. Playwright verified the five source options in the running dashboard. No live listing jobs were published in this routing check.
+
+`ESTATEWATCH_QUEUE_TEST_PORT=15740 python3 infrastructure/dashboard/test_job_proxies.py` passed. Selenium loaded the local browser fixture through proxy A on port 3129. The two workers rotated across A, B, and C, used one backup when A stopped, and stopped on a fixture HTTP 403 after one attempt.

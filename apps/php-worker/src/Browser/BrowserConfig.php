@@ -37,7 +37,7 @@ final readonly class BrowserConfig
         }
     }
 
-    public static function environment(?string $diagnosticsDirectory = null): self
+    public static function environment(?string $diagnosticsDirectory = null, ?string $proxyOverride = null): self
     {
         $integer = static function (string $key, int $default): int {
             $value = getenv($key);
@@ -63,7 +63,7 @@ final readonly class BrowserConfig
             waitSeconds: $integer('BROWSER_WAIT_SECONDS', 12),
             pollMs: $integer('BROWSER_POLL_MS', 200),
             diagnosticsDirectory: getenv('BROWSER_DIAGNOSTICS') === '1' ? $diagnosticsDirectory : null,
-            proxy: getenv('ESTATEWATCH_BROWSER_PROXY') ?: null,
+            proxy: $proxyOverride ?? (getenv('ESTATEWATCH_BROWSER_PROXY') ?: null),
         );
     }
 }

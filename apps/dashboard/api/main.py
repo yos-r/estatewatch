@@ -13,9 +13,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import telemetry
 from listings import router as listing_router
-from models import (Broker, CollectionLimits, Job, JobDetail, JobFilters, LogFilters, Overview, Page, ProxyView, Quality,
-                    Receipt, Replay, RunEvent, Schedule, ScheduleChange, ScheduleToggle, Scheduler, Source, SourceView, TimeRange)
-from operations import broker, check_limits, probe, proxy_rows, publish, schedule_rows, scheduler, toggle_schedule, update_schedule
+from models import (Broker, Job, JobDetail, JobFilters, LogFilters, ManualJob, Overview, Page, PoolId, ProxyPoolEdit,
+                    ProxyPoolView, ProxyView, Quality, Receipt, Replay, RunEvent, Schedule, ScheduleChange, ScheduleToggle,
+                    Scheduler, Source, SourceView, TimeRange)
+from operations import (broker, check_limits, probe, proxy_rows, publish, schedule_rows, scheduler, toggle_schedule,
+                        update_schedule)
+from proxy_pools import list_pools, save_pool, source_pool_options
 from store import SOURCES, db
 
 app = FastAPI(title="EstateWatch Operations", version="1.5", docs_url=None, openapi_url="/api/openapi.json",
@@ -73,14 +76,21 @@ def overview(time: Annotated[TimeRange, Query()]):
 @app.get("/api/sources", response_model=list[SourceView])
 def sources(time: Annotated[TimeRange, Query()]):
     with db() as conn:
-        return telemetry.sources(conn, time.hours)
+        pools = list_pools(conn)
+        return [{**source, **source_pool_options(pools, source["code"])}
+                for source in telemetry.sources(conn, time.hours)]
 
 
 @app.post("/api/sources/{code}/jobs", response_model=Receipt, status_code=202)
-def start_job(code: Source, limits: CollectionLimits):
-    check_limits(SOURCES[code], limits.max_pages, limits.max_listings)
-    return publish(["publish", code], {**os.environ, "MAX_PAGES": str(limits.max_pages),
-                                      "MAX_LISTINGS": str(limits.max_listings)})
+def start_job(code: Source, job: ManualJob):
+    check_limits(SOURCES[code], job.max_pages, job.max_listings)
+    if job.proxy_pool is not None:
+        with db() as conn:
+            options = source_pool_options(list_pools(conn), code)
+        if job.proxy_pool not in options["proxy_pools"]:
+            raise HTTPException(422, "Proxy pool is unavailable for this source")
+    return publish(["publish", code], {**os.environ, "MAX_PAGES": str(job.max_pages),
+                                      "MAX_LISTINGS": str(job.max_listings), "PROXY_POOL": job.proxy_pool or ""})
 
 
 @app.get("/api/jobs", response_model=Page[Job])
@@ -132,6 +142,18 @@ def read_broker():
 @app.get("/api/proxies", response_model=list[ProxyView])
 def proxies():
     return proxy_rows()
+
+
+@app.get("/api/proxy-pools", response_model=list[ProxyPoolView])
+def proxy_pools():
+    with db() as conn:
+        return list_pools(conn)
+
+
+@app.put("/api/proxy-pools/{pool_id}", response_model=ProxyPoolView)
+def write_proxy_pool(pool_id: PoolId, settings: ProxyPoolEdit):
+    with db() as conn:
+        return save_pool(conn, pool_id, settings)
 
 
 @app.post("/api/proxies/{name}/probe", response_model=ProxyView)

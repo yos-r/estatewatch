@@ -118,3 +118,12 @@ def test_live_maps_observed_shape():
         live_detail('<h1 class="searchTitle">Appartement à louer</h1>', card)
     with pytest.raises(ParseError, match="detail_location_not_verified_in_scope"):
         live_detail('<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">Autre lieu</h3>', card)
+
+
+def test_live_detail_unverified_location_keeps_a_distinct_failure_category():
+    from estatewatch.cli import classify_failure
+
+    with pytest.raises(ParseError) as failure:
+        live_detail('<h1 class="searchTitle">Appartement à vendre</h1><h3 class="greyTit">Tunis Ville à Tunis</h3>', None)
+    assert classify_failure(failure.value) == "detail_location_not_verified_in_scope"
+    assert classify_failure(ParseError("detail_sale_scope_unconfirmed")) == "parsing_failure"

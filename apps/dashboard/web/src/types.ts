@@ -18,6 +18,7 @@ export type Scheduler = {
 export type Source = {
   code: SourceCode; display_name: string; entry_point: string; worker_language: string; technology: string
   extraction_strategy: string; enabled: boolean; implementation_status: string; max_pages: number; max_listings: number
+  proxy_pools: string[]; fixture_proxy_pools: string[]
   listing_count: number; last_run_at: string | null; last_status: string | null; last_success_at: string | null
   success_rate: number | null; average_duration_ms: number | null; last_duration_ms: number | null
   schedule: Schedule; recent_errors: RunEvent[]; recent_durations_ms: number[]
@@ -59,6 +60,7 @@ export type Job = {
   queue_wait_ms: number | null; execution_ms: number | null; attempts: number; attempt: number | null
   max_attempts: number | null; retry_scheduled: boolean; publication_pending: boolean; replay_eligible: boolean
   parent_job_id: string | null; inserted: number | null; updated: number | null; unchanged: number | null; rejected: number | null
+  proxy_pool: string | null
 }
 export type Attempt = {
   attempt: number; run_id: string; started_at: string; finished_at: string | null; retry_not_before: string | null
@@ -69,6 +71,10 @@ export type Receipt = { job_id: string; correlation_id: string | null; outcome: 
 export type Proxy = {
   id: string; endpoint: string; health: string; authentication: string; average_latency_ms: number | null
   successes: number; failures: number; consecutive_failures: number; cooldown_until: string | null; last_check_at: string | null
+}
+
+export type ProxyPool = {
+  id: string; route_ids: string[]; fixture_only: boolean; revision: number | null
 }
 export type Quality = { sources: {
   source_code: SourceCode; total: number; last_seen_at: string | null; missing_percent: Record<string, number | null>

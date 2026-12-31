@@ -79,6 +79,10 @@
     },
     "replay_of": {
       "$ref": "#/$defs/uuid"
+    },
+    "proxy_pool": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,39}$"
     }
   },
   "$defs": {
@@ -111,6 +115,9 @@
           "trigger": {
             "const": "manual"
           }
+        },
+        "not": {
+          "required": ["proxy_pool"]
         }
       }
     },

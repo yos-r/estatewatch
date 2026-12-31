@@ -13,6 +13,8 @@
 | Ordering | Creation timestamps descended across the 24 observed loader items. Publication dates and ongoing sort guarantees remain unverified. |
 | Identity | The numeric loader `id` matched between index and detail and is stored as a string. `reference` is retained separately. The slug supplies the navigation URL and may change. |
 | Access conditions | [robots.txt](https://vincigroup.io/robots.txt) allowed the collection paths for the wildcard agent and disallowed `/admin`. Public HTML returned without authentication. No collection restriction was located in the inspected pages and footer. The smoke is scoped to public index and detail pages. |
+
+On 2026-12-31 the robots file again returned HTTP 200 and the same wildcard rules. The optional `live-abc` job pool forwards authenticated HTTPS CONNECT to `vincigroup.io:443` with the existing adapter scope and pacing.
 | Implementation | Verified in two bounded live runs. See [progress](../../PROGRESS.md) for counts. |
 
 ## Source to canonical mapping

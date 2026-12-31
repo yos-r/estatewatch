@@ -86,11 +86,14 @@ def proxy_failure(error):
 
 def proxy_environment():
     endpoint = os.getenv("ESTATEWATCH_PROXY_URL", "")
-    user = os.getenv("ESTATEWATCH_PROXY_USER", "")
-    password = os.getenv("ESTATEWATCH_PROXY_PASSWORD", "")
-    identifier = os.getenv("ESTATEWATCH_PROXY_ID", "")
     if not endpoint:
         return None, None
+    return proxy_config(endpoint, os.getenv("ESTATEWATCH_PROXY_ID") or "configured")
+
+
+def proxy_config(endpoint: str, identifier: str) -> tuple[str, str]:
+    user = os.getenv("ESTATEWATCH_PROXY_USER", "")
+    password = os.getenv("ESTATEWATCH_PROXY_PASSWORD", "")
     try:
         parts = urlsplit(endpoint)
         if (parts.scheme != "http" or not parts.hostname or not parts.port or parts.username is not None
@@ -99,12 +102,12 @@ def proxy_environment():
             raise ValueError
     except ValueError:
         raise ValueError("invalid_proxy_configuration") from None
-    if identifier and not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", identifier):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", identifier):
         raise ValueError("invalid_proxy_id")
     authority = parts.netloc
     if user:
         authority = f"{quote(user, safe='')}:{quote(password, safe='')}@{authority}"
-    return urlunsplit(("http", authority, "", "", "")), identifier or "configured"
+    return urlunsplit(("http", authority, "", "", "")), identifier
 
 
 def safe_url(url: str) -> str:

@@ -155,6 +155,7 @@ class Job(BaseModel):
     publication_pending: bool
     replay_eligible: bool
     parent_job_id: str | None
+    proxy_pool: str | None
     inserted: int | None
     updated: int | None
     unchanged: int | None
@@ -181,6 +182,14 @@ class CollectionLimits(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     max_pages: int = Field(ge=1, le=100)
     max_listings: int = Field(ge=1, le=1000)
+
+
+PoolId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
+LocalProxyId = Literal["proxy-a", "proxy-b", "proxy-c"]
+
+
+class ManualJob(CollectionLimits):
+    proxy_pool: PoolId | None = None
 
 
 class ScheduleChange(CollectionLimits):
@@ -245,6 +254,8 @@ class SourceView(BaseModel):
     implementation_status: str
     max_pages: int
     max_listings: int
+    proxy_pools: list[str] = Field(default_factory=list)
+    fixture_proxy_pools: list[str] = Field(default_factory=list)
     listing_count: Count
     last_run_at: datetime | None
     last_status: str | None
@@ -332,3 +343,23 @@ class ProxyView(BaseModel):
     consecutive_failures: int
     cooldown_until: datetime | None
     last_check_at: datetime | None
+
+
+class ProxyPoolEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    route_ids: list[LocalProxyId] = Field(min_length=2, max_length=3)
+    revision: int | None = Field(default=None, ge=1)
+
+    @field_validator("route_ids")
+    @classmethod
+    def unique_routes(cls, routes):
+        if len(set(routes)) != len(routes):
+            raise ValueError("Choose each route once")
+        return routes
+
+
+class ProxyPoolView(BaseModel):
+    id: PoolId
+    route_ids: list[str]
+    fixture_only: bool
+    revision: int | None

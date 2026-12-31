@@ -8,6 +8,7 @@ use EstateWatch\Browser\BrowserConfig;
 use EstateWatch\Browser\BrowserSession;
 use EstateWatch\Http\Transport;
 use EstateWatch\Http\ProxyConfig;
+use EstateWatch\Http\ProxyPools;
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Normalization\Terms;
 use EstateWatch\Persistence\Database;
@@ -60,6 +61,16 @@ final class Scrape
         }
         $contract = new ListingContract($root . '/shared/schemas/listing.schema.json');
         $terms = new Terms($root . '/shared/dictionaries/normalization.json');
+        $db = $database ?? Database::connect();
+        $proxy = null;
+        if (isset($context['proxy_pool'])) {
+            $proxy = ProxyPools::select($db, $context);
+            if ($proxy === null) {
+                $logger->warning('proxy_pool_unreachable', $context);
+                return ['status' => 'failed', 'failure_category' => 'proxy_connection_failure'];
+            }
+            $context['proxy_id'] = $proxy->id;
+        }
         if ($source['code'] === 'tecnocasa') {
             $delayValue = getenv('BROWSER_DELAY_MS');
             $delay = $delayValue === false || $delayValue === '' ? $source['request_delay_ms']
@@ -67,9 +78,11 @@ final class Scrape
             if ($delay === false) {
                 throw new InvalidArgumentException('BROWSER_DELAY_MS must be between 1000 and 10000');
             }
-            $browser = new BrowserSession(BrowserConfig::environment($root . '/var/browser'));
+            $proxyParts = $proxy === null ? null : parse_url($proxy->url);
+            $browserProxy = $proxyParts === null ? null : $proxyParts['host'] . ':' . $proxyParts['port'];
+            $browser = new BrowserSession(BrowserConfig::environment($root . '/var/browser', $browserProxy));
             $adapter = new Tecnocasa\Adapter($browser, new Tecnocasa\Parser(), $source['entry_point'], $listings, $delay);
-            $collection = new Collection($database ?? Database::connect(), null, $adapter, new Tecnocasa\Mapper($contract, $terms),
+            $collection = new Collection($db, null, $adapter, new Tecnocasa\Mapper($contract, $terms),
                 $contract, $logger, $browser);
             return $collection->runWithMetrics($source, $pages, $listings, $context, $retryAfter);
         }
@@ -82,10 +95,11 @@ final class Scrape
             }
             $source['request_delay_ms'] = $delay;
         }
+        $proxy ??= ProxyConfig::environment();
         $http = new Transport(new Client(['headers' => [
             'User-Agent' => getenv('HTTP_USER_AGENT') ?: 'EstateWatchEngine/0.1 (bounded portfolio monitor)',
             'Accept' => 'text/html',
-        ], 'cookies' => true]), $source, ProxyConfig::environment(), getenv('ESTATEWATCH_CA_BUNDLE') ?: null);
+        ], 'cookies' => true]), $source, $proxy, getenv('ESTATEWATCH_CA_BUNDLE') ?: null);
         [$adapter, $mapper] = match ($source['code']) {
             'vinci' => [new Vinci\Adapter(new Vinci\Parser(), $http, $source), new Vinci\Mapper($contract, $terms)],
             'century21' => [
@@ -94,7 +108,7 @@ final class Scrape
             ],
             default => throw new InvalidArgumentException('No PHP adapter for the registered source.'),
         };
-        $collection = new Collection($database ?? Database::connect(), $http, $adapter, $mapper, $contract, $logger);
+        $collection = new Collection($db, $http, $adapter, $mapper, $contract, $logger);
         return $collection->runWithMetrics($source, $pages, $listings, $context, $retryAfter);
     }
 }

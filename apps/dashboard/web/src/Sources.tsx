@@ -5,8 +5,12 @@ import type { Receipt, Schedule, Scheduler as SchedulerData, Source } from './ty
 import { Badge, Empty, External, Fields, Notice, Panel, ResourceView, SOURCE_NAMES, Table, ms, number, percent, request, timestamp, useResource } from './ui'
 
 function SourceControls({ source, onSaved }: { source: Source; onSaved: () => void }) {
+  const hasPools = source.proxy_pools.length > 0
+  const hasFixturePools = source.fixture_proxy_pools.length > 0
   const [pages, setPages] = useState(Math.min(1, source.max_pages))
   const [listings, setListings] = useState(Math.min(5, source.max_listings))
+  const [pool, setPool] = useState('')
+  const selectedPool = source.proxy_pools.includes(pool) ? pool : ''
   const [receipt, setReceipt] = useState<Receipt>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -16,7 +20,9 @@ function SourceControls({ source, onSaved }: { source: Source; onSaved: () => vo
     setError('')
     setReceipt(undefined)
     try {
-      setReceipt(await request<Receipt>(`/api/sources/${source.code}/jobs`, 'POST', { max_pages: pages, max_listings: listings }))
+      setReceipt(await request<Receipt>(`/api/sources/${source.code}/jobs`, 'POST', {
+        max_pages: pages, max_listings: listings, ...(selectedPool && { proxy_pool: selectedPool }),
+      }))
       onSaved()
     } catch (failure) {
       setError((failure as Error).message)
@@ -26,8 +32,19 @@ function SourceControls({ source, onSaved }: { source: Source; onSaved: () => vo
     <div className="form-row">
       <label>Page limit<input type="number" min={1} max={source.max_pages} value={pages} required onChange={event => setPages(event.currentTarget.valueAsNumber)} /></label>
       <label>Listing limit<input type="number" min={1} max={source.max_listings} value={listings} required onChange={event => setListings(event.currentTarget.valueAsNumber)} /></label>
+      <label>Proxy pool<select value={selectedPool} disabled={!hasPools && !hasFixturePools}
+        aria-describedby={hasPools ? undefined : 'proxy-pool-note'} onChange={event => setPool(event.target.value)}>
+        <option value="">Worker default</option>
+        {source.proxy_pools.map(id => <option key={id} value={id}>{id}</option>)}
+        {source.fixture_proxy_pools.map(id => <option key={id} value={id} disabled>{id} (fixtures only)</option>)}
+      </select></label>
       <button className="primary" type="submit" disabled={busy || !source.enabled || source.implementation_status !== 'verified'}><Play size={14} />{busy ? 'Publishing…' : 'Publish manual job'}</button>
     </div>
+    {!hasPools && <p className="note" id="proxy-pool-note">
+      {hasFixturePools
+        ? 'Local fixture pools are listed in Proxies. Live jobs require a deployment pool.'
+        : 'Configure a pool in Proxies to enable per-job fixture routing.'}
+    </p>}
     <p className="note">Maximum {source.max_pages} pages and {source.max_listings} listings. Execution is handled by the queue worker.</p>
     {receipt && <div className="notice"><Badge value={receipt.outcome} /><a className="mono" href={`#jobs?id=${receipt.job_id}`}>{receipt.job_id}</a></div>}
     {error && <Notice error>{error}</Notice>}

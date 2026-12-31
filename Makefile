@@ -1,6 +1,6 @@
 .PHONY: up down migrate sources scrape listings runs logs test test-php test-db test-python test-python-db browser-up browser-health browser-down test-browser browser-python browser-benchmark browser-exercise browser-stale browser-stale-reproduce
 
-export SOURCE MAX_PAGES MAX_LISTINGS JOB_ID
+export SOURCE MAX_PAGES MAX_LISTINGS JOB_ID PROXY_POOL
 
 run = docker compose run --rm -T
 worker = $(run) php
@@ -151,7 +151,7 @@ worker-python:
 	$(run) python python -m estatewatch consume
 
 publish:
-	$(run) --no-deps -e MAX_PAGES -e MAX_LISTINGS php $(cli) publish "$$SOURCE"
+	$(run) --no-deps -e MAX_PAGES -e MAX_LISTINGS -e PROXY_POOL php $(cli) publish "$$SOURCE"
 
 queues:
 	docker compose exec -T rabbitmq sh -ec 'rabbitmqctl list_queues -p "$$RABBITMQ_DEFAULT_VHOST" name messages_ready messages_unacknowledged consumers'

@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use EstateWatch\Http\ProxyPools;
 use EstateWatch\Normalization\ListingContract;
 use EstateWatch\Persistence\Database;
 use EstateWatch\Queue\Broker;
@@ -109,10 +110,16 @@ try {
         case 'publish':
             $source = Scrape::source($sources, $argv[2] ?? '', verifiedOnly: true);
             $jobs = new Jobs($root, $sources);
+            $pool = getenv('PROXY_POOL');
             $job = $jobs->create($source, Scrape::limit('MAX_PAGES', $source['max_pages']),
-                Scrape::limit('MAX_LISTINGS', $source['max_listings']));
+                Scrape::limit('MAX_LISTINGS', $source['max_listings']),
+                $pool === false || $pool === '' ? [] : ['proxy_pool' => $pool]);
+            $db = Database::connect();
+            if (isset($job->proxy_pool)) {
+                ProxyPools::routes($job->proxy_pool, $job->source_code, $db);
+            }
             $broker = new Broker($root, $logger);
-            $store = new Lifecycle(Database::connect(), new Policy($root), $logger);
+            $store = new Lifecycle($db, new Policy($root), $logger);
             $store->register($job, publish: true);
             $receipt = $store->dispatch($job->job_id, $broker, lockTimeout: 2);
             echo ListingContract::json($receipt), "\n";

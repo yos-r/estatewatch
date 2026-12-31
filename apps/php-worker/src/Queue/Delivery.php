@@ -25,6 +25,9 @@ final class Delivery
             $job = $jobs->decode($body, checkSource: false);
             $context += ['job_id' => $job->job_id, 'source_code' => $job->source_code,
                 'correlation_id' => $job->correlation_id, 'requested_at' => $job->requested_at, 'attempt' => $job->attempt];
+            if (isset($job->proxy_pool)) {
+                $context['proxy_pool'] = $job->proxy_pool;
+            }
             if ($job->worker_language !== 'php' || $context['routing_key'] !== 'scrape.php') {
                 throw new InvalidArgumentException('delivery_route_mismatch');
             }

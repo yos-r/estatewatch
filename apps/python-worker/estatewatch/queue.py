@@ -18,6 +18,7 @@ import pika
 from jsonschema import Draft202012Validator
 
 from estatewatch.config import SHARED, Source, load_source
+from estatewatch.job_proxies import LIVE_SOURCES
 from estatewatch.lifecycle import InvalidJob, Lifecycle, Policy, fixture_pause
 from estatewatch.persistence import connect
 
@@ -62,6 +63,11 @@ class Jobs:
             raise InvalidJob("source_worker_mismatch")
         if job["limits"]["max_pages"] > source.max_pages or job["limits"]["max_listings"] > source.max_listings:
             raise InvalidJob("limits_exceed_source_scope")
+        if "proxy_pool" in job and os.getenv("ESTATEWATCH_FIXTURES") != "1":
+            if source.code not in LIVE_SOURCES:
+                raise InvalidJob("source_proxy_pool_unsupported")
+            if job["proxy_pool"] == "local-lab":
+                raise InvalidJob("fixture_proxy_pool_requires_fixture_mode")
         if os.getenv("ESTATEWATCH_FIXTURES") == "1" and source.code not in {"vinci", "immoland", "mubawab"}:
             raise InvalidJob("no_local_fixture_for_source")
         return source
@@ -142,6 +148,8 @@ def work_delivery(payload, logger, execute):
             raise InvalidJob("message_too_large")
         job, _ = jobs.decode(body, check_source=False)
         context.update({key: job[key] for key in ("job_id", "correlation_id", "source_code", "requested_at", "attempt")})
+        if "proxy_pool" in job:
+            context["proxy_pool"] = job["proxy_pool"]
         if job["worker_language"] != "python" or context["routing_key"] != "scrape.python":
             raise InvalidJob("delivery_route_mismatch")
         if "scheduled_at" in job and context["published_at"] is not None:

@@ -8,6 +8,10 @@
 
 The initial access investigation received HTTP 200 to HEAD and stopped at the site's wildcard restriction on colon-bearing paths and published terms restricting extraction. The operator later directed a bounded live run. Chromium received HTTP 200 without a challenge on the search and the sampled detail routes. The site's published rules remain in effect. [Robots rules](https://www.mubawab.tn/robots.txt) · [Usage terms](https://www.mubawab.tn/fr/privacy)
 
+On 2026-12-31 the wildcard rules still disallowed colon-bearing paths, and section 5.1 of the terms still restricted software extraction. The operator subsequently confirmed permission to collect Mubawab data. The `live-abc` pool now forwards authenticated HTTPS CONNECT to `www.mubawab.tn:443` for EstateWatch's existing scoped search and discovered details. The adapter retains its verified filters, collection limits and stop-on-denial behavior.
+
+After deployment, the Python consumer validated the pooled source and Chromium fetched the site's crawler rules through authenticated proxy B with HTTP 200. Playwright verified that the running dashboard offers `live-abc` for Mubawab. This check measured connectivity and configuration.
+
 The result heading displayed **Les Berges Du Lac 2, Tunis (et 2 autres lieux)**. The hidden `#townIds` value contained `[74639, 76008, 95367]` on both inspected pages. The full ID-to-location mapping and the other two filter labels remain unverified. All three collected details displayed **Les Berges Du Lac 2 à Tunis**.
 
 ## Observed live contract
@@ -24,6 +28,8 @@ The result heading displayed **Les Berges Du Lac 2, Tunis (et 2 autres lieux)**.
 | Other states | No challenge appeared during the successful sample. Consent behavior and a valid live empty state remain unverified. |
 
 The parser maps the visible price and the phrase *Prix à consulter*, a category when the title explicitly starts with one, room and bathroom counts, generic area as raw evidence, the display location as a raw label and public image URLs. Description, advertiser/contact details, geographic hierarchy, coordinates, timestamps, and specific area categories stay unset. The collector excludes rows without explicit sale wording or without the verified Les Berges Du Lac 2 à Tunis detail label. This can omit valid sales in the two other selected locations until their labels are verified.
+
+Run `e4f6f541b5c2458d80961761c20d782b` was partial after two inserts and nine unchanged observations. A bounded read-only replay matched the listing between the third and fifth logged IDs to `8062640`. The result card showed Tunis Ville, Tunis and the detail showed Tunis Ville à Tunis. The index still exposed the three selected IDs with no verified mapping from Tunis Ville to an ID. The run's rejection is a location scope check. Subsequent Python attempts report `detail_location_not_verified_in_scope` and include the source listing ID in the rejection log.
 
 The first run discovered, validated and inserted three listings and created three initial snapshots. The run ID was `f965fcfa81144c03b68e35bf5a5688f4`. All three amounts were null with `price_on_request=true`. A one-record CLI replay returned one unchanged listing and added no snapshot.
 

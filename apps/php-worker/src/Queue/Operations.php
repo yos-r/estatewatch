@@ -7,6 +7,7 @@ namespace EstateWatch\Queue;
 use DateInvalidTimeZoneException;
 use DateTimeImmutable;
 use DateTimeZone;
+use EstateWatch\Http\ProxyPools;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 
@@ -172,8 +173,13 @@ final class Operations
         }
         $command = $this->jobs->decode(json_encode($original['command'], JSON_THROW_ON_ERROR));
         $source = $this->jobs->validate($command);
+        $metadata = ['trigger' => 'replay', 'replay_of' => $id, 'correlation_id' => $command->correlation_id];
+        if (isset($command->proxy_pool)) {
+            ProxyPools::routes($command->proxy_pool, $command->source_code);
+            $metadata['proxy_pool'] = $command->proxy_pool;
+        }
         $job = $this->jobs->create($source, $command->limits->max_pages, $command->limits->max_listings,
-            ['trigger' => 'replay', 'replay_of' => $id, 'correlation_id' => $command->correlation_id]);
+            $metadata);
         $this->store->register($job, publish: true);
         $this->log->info('job_replayed', ['job_id' => $job->job_id, 'replay_of' => $id]);
         return $this->store->dispatch($job->job_id, $this->broker, lockTimeout: 2);

@@ -18,6 +18,7 @@ from estatewatch.http import FetchError, HttpClient
 from estatewatch.quality import Quality
 from estatewatch.reliability import BLOCKED, HALT, proxy_environment
 from estatewatch.httpx_client import HttpxClient, JsonResponseError
+from estatewatch.job_proxies import select_route
 from estatewatch.lifecycle import db_category
 from estatewatch.logging import setup_logging
 from estatewatch.normalization import Terms
@@ -104,7 +105,8 @@ def collect_result(
                     counts["errors"] += 1
                     counts["validation_failures"] += isinstance(failure, (ContractError, ValidationError))
                     failure_category = classify_failure(failure)
-                    log(logging.WARNING, "listing_rejected", category=failure_category, reason=safe_reason(failure))
+                    log(logging.WARNING, "listing_rejected", external_id=card.external_id,
+                        category=failure_category, reason=safe_reason(failure))
     except (*_PARSE_ERRORS, FetchError, PersistenceError) as failure:
         counts["errors"] += 1
         failure_category = classify_failure(failure)
@@ -177,6 +179,8 @@ def classify_failure(failure):
         return "unexpected_content_type" if str(failure) == "unexpected_json_content_type" else "invalid_json"
     if isinstance(failure, (ContractError, ValidationError)):
         return "validation_failure"
+    if isinstance(failure, MubawabParseError) and str(failure) == "detail_location_not_verified_in_scope":
+        return "detail_location_not_verified_in_scope"
     return "parsing_failure"
 
 
@@ -216,9 +220,17 @@ def execute(
     host = urlsplit(source.base_url).hostname # grab the hostname from the source base URL to use for locking the collection process
     if host is None:
         raise ValueError("missing_source_host")
-    proxy, proxy_id = proxy_environment()
     ca_bundle = os.getenv("ESTATEWATCH_CA_BUNDLE") or None
     with (connect() if database is None else nullcontext(database)) as database: # we connect to the database and create a repository for storing the scraped data
+        if job_context and "proxy_pool" in job_context:
+            route = select_route(database, job_context)
+            if route is None:
+                logger.warning("proxy_pool_unreachable", extra={"event_context": job_context})
+                return {"status": "failed", "failure_category": "proxy_connection_failure"}
+            proxy, proxy_id = route
+            job_context = {**job_context, "proxy_id": proxy_id}
+        else:
+            proxy, proxy_id = proxy_environment()
         repository = Repository(database)
         with repository.collection_lock(f"source:{source.code}"), repository.collection_lock(host): # lock host to prevent concurrent scraping of the same source
             if source.code == "mubawab":

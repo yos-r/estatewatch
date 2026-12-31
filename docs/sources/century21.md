@@ -6,6 +6,8 @@ Investigated on 2026-12-29. The scope is the [supplied public search](https://ce
 
 The [robots file](https://century21.tn/robots.txt) returned HTTP 200, `text/plain`. The wildcard rules disallow query-filtered search, sorting, account and backend paths. The unfiltered entry, published path-based next page and queried property paths were outside the applicable disallows. The [site terms](https://century21.tn/conditions-generales-dutilisation/) limit display and downloads to consultation, require consent for reuse of site content and prohibit commercial use. Live ingestion was initially disabled. The project operator confirmed approval before enabling bounded collection on 2026-12-29. A fresh robots check returned HTTP 200 and confirmed the same search restrictions. Collection uses only the unfiltered entry and published in-scope links. See the [demo](../../DEMO.md#p03-century-21-live-verification) for measured results.
 
+On 2026-12-31 the wildcard rules still disallowed query-based results, sorting and account routes. The optional `live-abc` job pool forwards authenticated HTTPS CONNECT to `century21.tn:443` within the previously reviewed collection scope.
+
 | Consultation GET | Status | Body |
 | --- | ---: | --- |
 | `/search-results/` | 200 | `text/html; charset=UTF-8`, 497,618 bytes, 9 cards |

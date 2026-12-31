@@ -23,6 +23,7 @@ x-worker-proxy: &worker-proxy
   ESTATEWATCH_PROXY_USER: ${ESTATEWATCH_PROXY_USER:-}
   ESTATEWATCH_PROXY_PASSWORD: ${ESTATEWATCH_PROXY_PASSWORD:-}
   ESTATEWATCH_PROXY_ID: ${ESTATEWATCH_PROXY_ID:-}
+  ESTATEWATCH_PROXY_POOLS: ${ESTATEWATCH_PROXY_POOLS:-}
   ESTATEWATCH_CA_BUNDLE: ${ESTATEWATCH_CA_BUNDLE:-}
   ESTATEWATCH_DEBUG: ${ESTATEWATCH_DEBUG:-}
 
@@ -105,7 +106,7 @@ services:
         condition: service_healthy
   php: &php
     <<: *php-service
-    environment:
+    environment: &php-environment
       <<: [*worker-proxy, *worker-queue]
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
@@ -138,6 +139,10 @@ services:
   php-consumer:
     <<: *php
     profiles: [queue-workers]
+    environment:
+      <<: *php-environment
+      BROWSER_PAGE_SECONDS: ${BROWSER_PAGE_SECONDS:-25}
+      BROWSER_COMMAND_MS: ${BROWSER_COMMAND_MS:-35000}
     init: true
     command: ["php", "bin/estatewatch", "consume"]
     stop_grace_period: ${ESTATEWATCH_STOP_GRACE_PERIOD:-55s}
@@ -175,6 +180,7 @@ services:
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-estatewatch-local}
       RABBITMQ_MANAGEMENT_PORT: ${RABBITMQ_MANAGEMENT_PORT:-15672}
+      ESTATEWATCH_PROXY_POOLS: ${ESTATEWATCH_PROXY_POOLS:-}
       ESTATEWATCH_PROXY_USER: ${ESTATEWATCH_PROXY_USER:-}
       ESTATEWATCH_PROXY_PASSWORD: ${ESTATEWATCH_PROXY_PASSWORD:-}
     ports:

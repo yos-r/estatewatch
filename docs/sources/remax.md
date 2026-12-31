@@ -12,6 +12,7 @@
 - **Verified** The public robots file returned HTTP 200 and `text/plain`. Its generic crawler group allows `/` and disallows several paths including `/api/`. No rule in that group disallows the supplied listing URL. Any candidate request needs a separate scope and access review. [robots.txt](https://www.remax.com.tn/robots.txt)
 - **Verified** The observed request path is on the same public host and outside the generic robots exclusions. A clean bounded request succeeded without authentication or a session bootstrap. The public site advertises privacy and legal links. No published API contract or express authorization for broader automated use was established. The sample was restricted to the public UI filter and project limits.
 - **Scope** Retain the supplied query as the collection boundary. Filter and sorting changes in the browser walkthrough are diagnostic and do not change that boundary.
+- On 2026-12-31 the wildcard robots rules still disallowed `/api/`. The optional `live-abc` job pool forwards authenticated HTTPS CONNECT to `www.remax.com.tn:443`. The worker keeps the reviewed request path and its single-attempt POST policy.
 
 ## Initial document
 

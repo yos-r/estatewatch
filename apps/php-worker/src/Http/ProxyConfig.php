@@ -14,12 +14,16 @@ final readonly class ProxyConfig
         if ($endpoint === '') {
             return null;
         }
+        return self::fromEndpoint($endpoint, getenv('ESTATEWATCH_PROXY_ID') ?: 'configured');
+    }
+
+    public static function fromEndpoint(string $endpoint, string $id): self
+    {
         $parts = parse_url($endpoint);
         $user = getenv('ESTATEWATCH_PROXY_USER');
         $password = getenv('ESTATEWATCH_PROXY_PASSWORD');
         $user = $user === false ? '' : $user;
         $password = $password === false ? '' : $password;
-        $id = getenv('ESTATEWATCH_PROXY_ID') ?: 'configured';
         if (($parts['scheme'] ?? null) !== 'http' || empty($parts['host']) || empty($parts['port'])
             || isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])
             || !in_array($parts['path'] ?? '', ['', '/'], true) || preg_match('/\s/', $endpoint)
